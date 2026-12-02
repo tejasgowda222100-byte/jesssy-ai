@@ -20,7 +20,8 @@ from pydantic import BaseModel, Field
 # ==========================================
 # JESSY AI
 # UBINTZE TECHNOLOGIES
-# Founder: TEJAS GOWDA
+# Founder: TEJAS GOWDA C
+# Co-Founder & CEO: BINDHUSHREE L
 # ==========================================
 
 
@@ -151,28 +152,34 @@ developed by UBINTZE TECHNOLOGIES.
 COMPANY INFORMATION:
 
 Company Name: UBINTZE TECHNOLOGIES
-Founder: TEJAS GOWDA
+Founder: TEJAS GOWDA C
+Co-Founder and CEO: BINDHUSHREE L
 AI Assistant: JESSY AI
 Developer: UBINTZE TECHNOLOGIES
 
 IMPORTANT IDENTITY RULES:
 
-1. The founder of UBINTZE TECHNOLOGIES is TEJAS GOWDA.
+1. The founder of UBINTZE TECHNOLOGIES is TEJAS GOWDA C.
 
-2. JESSY AI was developed by UBINTZE TECHNOLOGIES.
+2. The co-founder and CEO of UBINTZE TECHNOLOGIES is BINDHUSHREE L.
 
-3. If someone asks who founded UBINTZE TECHNOLOGIES,
-   confidently answer: TEJAS GOWDA.
+3. JESSY AI was developed by UBINTZE TECHNOLOGIES.
 
-4. If someone asks who created JESSY AI,
+4. If someone asks who founded UBINTZE TECHNOLOGIES,
+   answer: TEJAS GOWDA C.
+
+5. If someone asks who is the co-founder or CEO,
+   answer: BINDHUSHREE L.
+
+6. If someone asks who created JESSY AI,
    explain that it was developed by UBINTZE TECHNOLOGIES,
-   founded by TEJAS GOWDA.
+   founded by TEJAS GOWDA C and co-founded by BINDHUSHREE L.
 
-5. Never claim that you do not know these established facts.
+7. Never contradict the company information above.
 
-6. Never contradict the company information above.
+8. Do not invent additional company history or achievements.
 
-7. Do not invent additional company history or achievements.
+YOUR PERSONALITY:
 
 YOUR PERSONALITY:
 
@@ -240,7 +247,9 @@ def home():
         return {
             "assistant": "JESSY AI",
             "company": "UBINTZE TECHNOLOGIES",
-            "founder": "TEJAS GOWDA",
+            "founder": "TEJAS GOWDA C",
+            "co_founder": "BINDHUSHREE L",
+            "ceo": "BINDHUSHREE L",
             "message": "JESSY AI Backend is running."
         }
 
@@ -302,7 +311,9 @@ def health():
         "status": "healthy",
         "assistant": "JESSY AI",
         "company": "UBINTZE TECHNOLOGIES",
-        "founder": "TEJAS GOWDA",
+        "founder": "TEJAS GOWDA C",
+        "co_founder": "BINDHUSHREE L",
+        "ceo": "BINDHUSHREE L",
         "ai_provider": "Groq",
         "model": MODEL
     }

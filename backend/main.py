@@ -303,7 +303,6 @@ def frontend_script():
 # ------------------------------------------
 # HEALTH CHECK
 # ------------------------------------------
-
 @app.get("/health")
 def health():
 
@@ -317,6 +316,7 @@ def health():
         "ai_provider": "Groq",
         "model": MODEL
     }
+
 
 
 @app.post("/trip/places")

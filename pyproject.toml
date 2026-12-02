@@ -1,3 +1,15 @@
+[project]
+name = "jessy-ai"
+version = "1.0.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "openai",
+    "python-dotenv",
+    "pydantic",
+    "requests",
+]
 
 [tool.vercel]
 entrypoint = "backend.main:app"

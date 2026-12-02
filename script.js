@@ -10,7 +10,7 @@
 // CONFIGURATION
 // ==========================================
 
-const API_URL = "https://jesssy-ai.onrender.com";
+const API_URL = "";
 const MAX_HISTORY = 20;
 const STORAGE_KEY = "jessy_ai_conversations_v1";
 

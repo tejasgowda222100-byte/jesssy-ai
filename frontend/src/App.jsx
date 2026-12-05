@@ -6,7 +6,7 @@ import { supabase } from "./supabaseClient";
 import "./App.css";
 
 // ==========================================
-// JESSY AI V4.1 CONFIGURATION
+// JESSY AI V4.2 CONFIGURATION
 // ==========================================
 
 const API_URL = (
@@ -18,11 +18,14 @@ const CHAT_STREAM_URL = `${API_URL}/api/chat/stream`;
 const MAX_HISTORY_MESSAGES = 10;
 const MARKDOWN_PLUGINS = [remarkGfm];
 
+const GUEST_STORAGE_KEY = "jessy_ai_guest_chats_v1";
+const GUEST_MODE_KEY = "jessy_ai_guest_mode_v1";
+
 // ==========================================
 // AUTHENTICATION SCREEN
 // ==========================================
 
-function AuthScreen() {
+function AuthScreen({ onGuest }) {
   const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -70,6 +73,35 @@ function AuthScreen() {
     }
   }
 
+  async function handleGoogleSignIn() {
+    setError("");
+    setNotice("");
+    setLoading(true);
+
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: window.location.origin,
+          queryParams: {
+            prompt: "select_account",
+          },
+        },
+      });
+
+      if (error) throw error;
+    } catch (err) {
+      setError(err.message || "Google sign-in failed.");
+      setLoading(false);
+    }
+  }
+
+  function handleGuest() {
+    setError("");
+    setNotice("");
+    onGuest();
+  }
+
   return (
     <main className="auth-page">
       <section className="auth-card">
@@ -94,6 +126,27 @@ function AuthScreen() {
             ? "Sign in to continue to your AI assistant."
             : "Create an account to start using JESSY AI."}
         </p>
+
+        {error && (
+          <p className="auth-error">{error}</p>
+        )}
+
+        {notice && (
+          <p className="auth-notice">{notice}</p>
+        )}
+
+        <button
+          type="button"
+          className="google-signin-button"
+          onClick={handleGoogleSignIn}
+          disabled={loading}
+        >
+          {loading ? "Please wait..." : "Continue with Google"}
+        </button>
+
+        <div className="auth-divider">
+          <span>OR</span>
+        </div>
 
         <form onSubmit={handleAuth} className="auth-form">
           <label htmlFor="auth-email">
@@ -129,14 +182,6 @@ function AuthScreen() {
             required
           />
 
-          {error && (
-            <p className="auth-error">{error}</p>
-          )}
-
-          {notice && (
-            <p className="auth-notice">{notice}</p>
-          )}
-
           <button type="submit" disabled={loading}>
             {loading
               ? "Please wait..."
@@ -167,6 +212,19 @@ function AuthScreen() {
           </button>
         </p>
 
+        <button
+          type="button"
+          className="guest-mode-button"
+          onClick={handleGuest}
+          disabled={loading}
+        >
+          Continue as Guest
+        </button>
+
+        <p className="auth-description">
+          Guest conversations are saved only in this browser.
+        </p>
+
         <footer>
           JESSY AI by UBINTZE TECHNOLOGIES
         </footer>
@@ -182,6 +240,7 @@ function AuthScreen() {
 export default function App() {
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [guestMode, setGuestMode] = useState(false);
 
   const [chats, setChats] = useState([]);
   const [activeChatId, setActiveChatId] = useState(null);
@@ -213,19 +272,32 @@ export default function App() {
 
         if (mounted) {
           setSession(newSession);
+
+          if (newSession) {
+            setGuestMode(false);
+            localStorage.removeItem(GUEST_MODE_KEY);
+          }
         }
       }
     );
 
     async function restoreSession() {
       try {
-        const { data, error } =
-          await supabase.auth.getSession();
+        const { data, error } = await supabase.auth.getSession();
 
         if (error) throw error;
 
         if (mounted && !authEventReceived.current) {
-          setSession(data?.session ?? null);
+          const restoredSession = data?.session ?? null;
+
+          setSession(restoredSession);
+
+          if (!restoredSession) {
+            const savedGuestMode =
+              localStorage.getItem(GUEST_MODE_KEY) === "true";
+
+            setGuestMode(savedGuestMode);
+          }
         }
       } catch (error) {
         console.error(
@@ -235,6 +307,9 @@ export default function App() {
 
         if (mounted) {
           setSession(null);
+          setGuestMode(
+            localStorage.getItem(GUEST_MODE_KEY) === "true"
+          );
         }
       } finally {
         if (mounted) {
@@ -275,8 +350,6 @@ export default function App() {
 
   useEffect(() => {
     if (!user?.id) {
-      setChats([]);
-      setActiveChatId(null);
       setChatLoading(false);
       return;
     }
@@ -310,9 +383,6 @@ export default function App() {
         }));
 
         setChats(formattedChats);
-
-        // IMPORTANT:
-        // Restore the most recent conversation after refresh.
 
         setActiveChatId((currentId) => {
           const existingChat = formattedChats.find(
@@ -352,6 +422,47 @@ export default function App() {
   }, [user?.id]);
 
   // ========================================
+  // LOAD AND SAVE GUEST CONVERSATIONS
+  // ========================================
+
+  useEffect(() => {
+    if (!guestMode || user) return;
+
+    try {
+      const stored = localStorage.getItem(GUEST_STORAGE_KEY);
+      const parsed = stored ? JSON.parse(stored) : [];
+
+      const guestChats = Array.isArray(parsed) ? parsed : [];
+
+      setChats(guestChats);
+
+      setActiveChatId(
+        guestChats[0]?.id ?? null
+      );
+    } catch (error) {
+      console.error("Guest history loading error:", error);
+      setChats([]);
+      setActiveChatId(null);
+    }
+  }, [guestMode, user?.id]);
+
+  useEffect(() => {
+    if (!guestMode || user) return;
+
+    try {
+      localStorage.setItem(
+        GUEST_STORAGE_KEY,
+        JSON.stringify(chats)
+      );
+    } catch (error) {
+      console.error("Guest history save error:", error);
+      setCloudError(
+        "Unable to save guest history in this browser."
+      );
+    }
+  }, [chats, guestMode, user?.id]);
+
+  // ========================================
   // ACTIVE CONVERSATION
   // ========================================
 
@@ -364,6 +475,18 @@ export default function App() {
   );
 
   const messages = activeChat?.messages ?? [];
+
+  // ========================================
+  // ENTER GUEST MODE
+  // ========================================
+
+  function enterGuestMode() {
+    setSession(null);
+    setGuestMode(true);
+    localStorage.setItem(GUEST_MODE_KEY, "true");
+    setCloudError("");
+    setInput("");
+  }
 
   // ========================================
   // SAVE CONVERSATION TO SUPABASE
@@ -446,7 +569,7 @@ export default function App() {
     if (
       !input.trim() ||
       loading ||
-      !user ||
+      (!user && !guestMode) ||
       chatLoading
     ) {
       return;
@@ -469,19 +592,19 @@ export default function App() {
     let chatId = activeChatId;
     let chat;
 
-    // Create a new conversation if required.
-
     if (!chatId) {
       chatId = crypto.randomUUID();
 
       chat = {
         id: chatId,
-        user_id: user.id,
+        user_id: user?.id ?? null,
         title:
           text.length > 35
             ? text.slice(0, 35) + "..."
             : text,
         messages: updatedMessages,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
       };
 
       setChats((previous) => [
@@ -507,13 +630,12 @@ export default function App() {
     let aiReply = "";
 
     try {
-      // Save the user message first.
+      // Signed-in users save to Supabase.
+      // Guests save only to local browser storage.
 
-      await saveCloudChat(chat);
-
-      // ====================================
-      // CONNECT TO JESSY AI BACKEND
-      // ====================================
+      if (user) {
+        await saveCloudChat(chat);
+      }
 
       const response = await fetch(
         CHAT_STREAM_URL,
@@ -535,10 +657,6 @@ export default function App() {
         }
       );
 
-      // ====================================
-      // HANDLE SERVER ERRORS
-      // ====================================
-
       if (!response.ok) {
         let errorMessage = "JESSY AI server error.";
 
@@ -556,19 +674,11 @@ export default function App() {
         throw new Error(errorMessage);
       }
 
-      // ====================================
-      // CHECK STREAM SUPPORT
-      // ====================================
-
       if (!response.body) {
         throw new Error(
           "Streaming is not supported by this browser."
         );
       }
-
-      // ====================================
-      // READ STREAM
-      // ====================================
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -600,8 +710,6 @@ export default function App() {
         }
       }
 
-      // Flush remaining decoder bytes.
-
       aiReply += decoder.decode();
 
       if (!aiReply.trim()) {
@@ -609,10 +717,6 @@ export default function App() {
           "JESSY returned an empty response."
         );
       }
-
-      // ====================================
-      // FINAL AI RESPONSE
-      // ====================================
 
       const finalMessages = [
         ...updatedMessages,
@@ -625,12 +729,12 @@ export default function App() {
       updateChat(chatId, finalMessages);
       setStreamingText("");
 
-      // Save completed conversation.
-
-      await saveCloudChat({
-        ...chat,
-        messages: finalMessages,
-      });
+      if (user) {
+        await saveCloudChat({
+          ...chat,
+          messages: finalMessages,
+        });
+      }
     } catch (error) {
       console.error("JESSY AI chat error:", error);
 
@@ -650,17 +754,19 @@ export default function App() {
       updateChat(chatId, finalMessages);
       setStreamingText("");
 
-      try {
-        await saveCloudChat({
-          ...chat,
-          messages: finalMessages,
-        });
-      } catch (saveError) {
-        setCloudError(
-          "Cloud save failed: " +
-            saveError.message +
-            ". Your latest conversation may not be saved online."
-        );
+      if (user) {
+        try {
+          await saveCloudChat({
+            ...chat,
+            messages: finalMessages,
+          });
+        } catch (saveError) {
+          setCloudError(
+            "Cloud save failed: " +
+              saveError.message +
+              ". Your latest conversation may not be saved online."
+          );
+        }
       }
     } finally {
       setLoading(false);
@@ -673,19 +779,21 @@ export default function App() {
   // ========================================
 
   async function deleteChat(id) {
-    if (loading || !user?.id) return;
+    if (loading) return;
 
-    const { error } = await supabase
-      .from("chats")
-      .delete()
-      .eq("id", id)
-      .eq("user_id", user.id);
+    if (user?.id) {
+      const { error } = await supabase
+        .from("chats")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", user.id);
 
-    if (error) {
-      setCloudError(
-        "Unable to delete chat: " + error.message
-      );
-      return;
+      if (error) {
+        setCloudError(
+          "Unable to delete chat: " + error.message
+        );
+        return;
+      }
     }
 
     setChats((previous) =>
@@ -712,7 +820,6 @@ export default function App() {
   async function deleteAllChats() {
     if (
       loading ||
-      !user?.id ||
       chats.length === 0
     ) {
       return;
@@ -724,31 +831,48 @@ export default function App() {
 
     if (!confirmed) return;
 
-    const { error } = await supabase
-      .from("chats")
-      .delete()
-      .eq("user_id", user.id);
+    if (user?.id) {
+      const { error } = await supabase
+        .from("chats")
+        .delete()
+        .eq("user_id", user.id);
 
-    if (error) {
-      setCloudError(
-        "Unable to delete conversations: " +
-          error.message
-      );
-      return;
+      if (error) {
+        setCloudError(
+          "Unable to delete conversations: " +
+            error.message
+        );
+        return;
+      }
     }
 
     setChats([]);
     setActiveChatId(null);
     setInput("");
     setStreamingText("");
+
+    if (guestMode) {
+      localStorage.removeItem(GUEST_STORAGE_KEY);
+    }
   }
 
   // ========================================
-  // SIGN OUT
+  // SIGN OUT / EXIT GUEST MODE
   // ========================================
 
   async function signOut() {
     if (loading) return;
+
+    if (guestMode) {
+      setGuestMode(false);
+      localStorage.removeItem(GUEST_MODE_KEY);
+      setChats([]);
+      setActiveChatId(null);
+      setInput("");
+      setStreamingText("");
+      setCloudError("");
+      return;
+    }
 
     const { error } = await supabase.auth.signOut();
 
@@ -775,8 +899,8 @@ export default function App() {
   // AUTHENTICATION REQUIRED
   // ========================================
 
-  if (!session) {
-    return <AuthScreen />;
+  if (!session && !guestMode) {
+    return <AuthScreen onGuest={enterGuestMode} />;
   }
 
   // ========================================
@@ -867,15 +991,15 @@ export default function App() {
         {/* ACCOUNT */}
 
         <div className="account-panel">
-          <span title={user.email}>
-            {user.email}
+          <span title={guestMode ? "Guest Mode" : user?.email}>
+            {guestMode ? "Guest Mode" : user?.email}
           </span>
 
           <button
             onClick={signOut}
             disabled={loading}
           >
-            Sign Out
+            {guestMode ? "Exit Guest Mode" : "Sign Out"}
           </button>
         </div>
 
@@ -890,7 +1014,7 @@ export default function App() {
         {/* HEADER */}
 
         <header className="header">
-          <h3>JESSY AI V4.1</h3>
+          <h3>JESSY AI V4.2</h3>
         </header>
 
         {/* CLOUD ERROR */}
@@ -938,19 +1062,37 @@ export default function App() {
               </div>
             </div>
           ))}
-
-          {/* THINKING INDICATOR */}
-
-          {loading && !streamingText && (
-            <div className="message assistant">
-              <div className="message-name">
-                JESSY AI
-              </div>
-
-              <p>Thinking...</p>
-            </div>
-          )}
         </div>
+
+        {/* STREAMING PREVIEW */}
+
+        {loading && streamingText && (
+          <div className="message assistant">
+            <div className="message-name">
+              JESSY AI
+            </div>
+
+            <div className="message-content">
+              <ReactMarkdown
+                remarkPlugins={MARKDOWN_PLUGINS}
+              >
+                {streamingText}
+              </ReactMarkdown>
+            </div>
+          </div>
+        )}
+
+        {/* THINKING INDICATOR */}
+
+        {loading && !streamingText && (
+          <div className="message assistant">
+            <div className="message-name">
+              JESSY AI
+            </div>
+
+            <p>Thinking...</p>
+          </div>
+        )}
 
         {/* MESSAGE INPUT */}
 

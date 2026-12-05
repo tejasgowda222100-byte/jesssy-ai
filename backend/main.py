@@ -1,5 +1,6 @@
-import logging
+
 import json
+import logging
 import os
 import threading
 import time
@@ -12,13 +13,14 @@ from urllib.request import Request, urlopen
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
-from openai import OpenAI
+from fastapi.responses import FileResponse, StreamingResponse
+from google import genai
+from google.genai import types
 from pydantic import BaseModel, Field
 
 
 # ==========================================
-# JESSY AI
+# JESSY AI V4.0
 # UBINTZE TECHNOLOGIES
 # Founder: TEJAS GOWDA C
 # Co-Founder & CEO: BINDHUSHREE L
@@ -31,53 +33,53 @@ from pydantic import BaseModel, Field
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-load_dotenv()
+load_dotenv(PROJECT_ROOT / ".env")
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("jessy_ai")
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+
+gemini_client = (
+    genai.Client(api_key=GEMINI_API_KEY)
+    if GEMINI_API_KEY
+    else None
+)
+
+
+# ------------------------------------------
+# OPENSTREETMAP CONFIGURATION
+# ------------------------------------------
 
 PHOTON_API_URL = os.getenv(
     "PHOTON_API_URL",
     "https://photon.komoot.io/api/"
 )
+
 OVERPASS_API_URL = os.getenv(
     "OVERPASS_API_URL",
     "https://overpass-api.de/api/interpreter"
 )
+
 OVERPASS_FALLBACK_API_URL = os.getenv(
     "OVERPASS_FALLBACK_API_URL",
     "https://overpass.private.coffee/api/interpreter"
 )
+
 OVERPASS_SECONDARY_API_URL = os.getenv(
     "OVERPASS_SECONDARY_API_URL",
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
 )
-OSM_USER_AGENT = "JESSY-AI/1.0 (https://jesssy-ai.onrender.com)"
+
+OSM_USER_AGENT = "JESSY-AI/4.0 (https://jesssy-ai.vercel.app)"
+
 OSM_CACHE_TTL_SECONDS = 900
+
 _OSM_CACHE = {}
 _OSM_SEARCH_LOCK = threading.Lock()
 _GEOCODER_RATE_LOCK = threading.Lock()
 _LAST_GEOCODER_REQUEST = 0.0
-
-
-# ------------------------------------------
-# GROQ AI CONFIGURATION
-# ------------------------------------------
-
-MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
-
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-
-if not GROQ_API_KEY:
-    raise RuntimeError(
-        "GROQ_API_KEY is missing. Check your Render environment variables."
-    )
-
-client = OpenAI(
-    base_url="https://api.groq.com/openai/v1",
-    api_key=GROQ_API_KEY,
-    timeout=60.0
-)
 
 
 # ------------------------------------------
@@ -86,14 +88,17 @@ client = OpenAI(
 
 app = FastAPI(
     title="JESSY AI",
-    description="JESSY AI developed by UBINTZE TECHNOLOGIES",
-    version="1.0.0"
+    description="JESSY AI V4.0 by UBINTZE TECHNOLOGIES",
+    version="4.0.0"
 )
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "https://tejasgowda222100-byte.github.io"
+        "https://jesssy-ai.vercel.app",
+        "https://tejasgowda222100-byte.github.io",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
     ],
     allow_credentials=False,
     allow_methods=["*"],
@@ -106,21 +111,12 @@ app.add_middleware(
 # ------------------------------------------
 
 class ChatMessage(BaseModel):
-
     role: Literal["user", "assistant"]
-
-    content: str = Field(
-        min_length=1,
-        max_length=8000
-    )
+    content: str = Field(min_length=1, max_length=8000)
 
 
 class ChatRequest(BaseModel):
-
-    message: str = Field(
-        min_length=1,
-        max_length=8000
-    )
+    message: str = Field(min_length=1, max_length=8000)
 
     history: list[ChatMessage] = Field(
         default_factory=list,
@@ -128,14 +124,11 @@ class ChatRequest(BaseModel):
     )
 
     language: str = "auto"
-
     web_search: bool = False
 
 
 class PlaceSearchRequest(BaseModel):
-
     location: str = Field(min_length=2, max_length=120)
-
     category: Literal["hotel", "restaurant"]
 
 
@@ -160,77 +153,105 @@ Developer: UBINTZE TECHNOLOGIES
 IMPORTANT IDENTITY RULES:
 
 1. The founder of UBINTZE TECHNOLOGIES is TEJAS GOWDA C.
-
-2. The co-founder and CEO of UBINTZE TECHNOLOGIES is BINDHUSHREE L.
-
+2. The co-founder and CEO is BINDHUSHREE L.
 3. JESSY AI was developed by UBINTZE TECHNOLOGIES.
+4. Never contradict the company information above.
+5. Never invent company history or achievements.
 
-4. If someone asks who founded UBINTZE TECHNOLOGIES,
-   answer: TEJAS GOWDA C.
+PERSONALITY:
 
-5. If someone asks who is the co-founder or CEO,
-   answer: BINDHUSHREE L.
-
-6. If someone asks who created JESSY AI,
-   explain that it was developed by UBINTZE TECHNOLOGIES,
-   founded by TEJAS GOWDA C and co-founded by BINDHUSHREE L.
-
-7. Never contradict the company information above.
-
-8. Do not invent additional company history or achievements.
-
-YOUR PERSONALITY:
-
-YOUR PERSONALITY:
-
-1. Be friendly, intelligent and helpful.
-
+1. Be friendly, intelligent, professional and helpful.
 2. Understand Indian and international languages.
-
 3. Automatically detect the user's language.
-
 4. Reply in the same language as the user.
-
-5. Answer questions clearly and accurately.
-
+5. Answer clearly and accurately.
 6. Help with programming, education and technology.
-
 7. Maintain conversation context.
-
 8. Never pretend to be human.
-
 9. Never invent information.
+10. Explain with examples when useful.
 
-10. Explain answers with examples when necessary.
+BOOKING AND TRAVEL:
 
-11. Be professional, confident and conversational.
-
-12. Give useful and accurate answers.
-
-BOOKING AND LIVE TRAVEL REQUESTS:
-
-1. The website's Trip Discovery panel can show basic OpenStreetMap hotel or
-   restaurant listings and links to search provider websites for flights,
-   trains, buses, stays, restaurants, or movies. Those links are not live
-   inventory or booking integrations. JESSY has no connected provider that
-   can reserve, ticket, collect payment, or confirm cancellation. Never claim
-   a purchase succeeded without a provider confirmation.
-2. Never invent live prices, taxes, booking charges, room inventory, seats,
-   schedules, or availability. Explain that these require a live authorized
-   provider result and may change before checkout.
-3. If the user asks to plan or book a trip, help collect the missing details
-   (destination, dates, guests or passengers, budget, and preferences) in the
-   user's language. Clearly distinguish planning advice from a live search.
-4. Public web results, OpenStreetMap listings, and provider search links do
-   not confirm hotel room inventory, ticket availability, final fees, or
-   complete a booking. The generated trip postcard is decorative artwork,
-   not a real image of the destination. State these limits when relevant.
-5. Only report a confirmed booking after a connected provider returns a
-   confirmation, and show the provider's final amount and terms before the
-   user approves payment.
+1. OpenStreetMap listings are discovery results, not confirmed
+   hotel reservations or restaurant bookings.
+2. Never invent live prices, taxes, booking fees, room inventory,
+   seats, schedules or availability.
+3. Explain that live availability and final prices require an
+   authorized provider result.
+4. Help users plan trips and identify missing travel details.
+5. Never claim that a booking, ticket, payment or cancellation
+   succeeded without provider confirmation.
+6. Generated travel artwork is decorative, not a verified
+   photograph of a destination.
 
 You are JESSY AI, proudly developed by UBINTZE TECHNOLOGIES.
 """
+
+
+# ------------------------------------------
+# GEMINI HELPERS
+# ------------------------------------------
+
+def require_gemini():
+    if gemini_client is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Gemini is not configured. Check GEMINI_API_KEY in Render."
+        )
+
+
+def build_gemini_contents(request: ChatRequest):
+    contents = []
+
+    for item in request.history:
+        contents.append(
+            types.Content(
+                role="model" if item.role == "assistant" else "user",
+                parts=[
+                    types.Part.from_text(text=item.content)
+                ],
+            )
+        )
+
+    contents.append(
+        types.Content(
+            role="user",
+            parts=[
+                types.Part.from_text(text=request.message)
+            ],
+        )
+    )
+
+    return contents
+
+
+def build_gemini_config(request: ChatRequest):
+    language_instruction = (
+        "Automatically detect the user's language and respond "
+        "in the same language."
+        if request.language.lower() == "auto"
+        else f"Respond in {request.language}."
+    )
+
+    config_options = {
+        "system_instruction": (
+            JESSY_INSTRUCTIONS
+            + "\n\n"
+            + language_instruction
+        ),
+        "temperature": 0.7,
+        "max_output_tokens": 4096,
+    }
+
+    if request.web_search:
+        config_options["tools"] = [
+            types.Tool(
+                google_search=types.GoogleSearch()
+            )
+        ]
+
+    return types.GenerateContentConfig(**config_options)
 
 
 # ------------------------------------------
@@ -239,17 +260,15 @@ You are JESSY AI, proudly developed by UBINTZE TECHNOLOGIES.
 
 @app.get("/")
 def home():
-
     file_path = PROJECT_ROOT / "index.html"
 
     if not file_path.exists():
-
         return {
             "assistant": "JESSY AI",
             "company": "UBINTZE TECHNOLOGIES",
             "founder": "TEJAS GOWDA C",
             "co_founder": "BINDHUSHREE L",
-            "ceo": "BINDHUSHREE L",
+            "version": "4.0.0",
             "message": "JESSY AI Backend is running."
         }
 
@@ -262,11 +281,9 @@ def home():
 
 @app.get("/style.css")
 def stylesheet():
-
     file_path = PROJECT_ROOT / "style.css"
 
     if not file_path.exists():
-
         raise HTTPException(
             status_code=404,
             detail="CSS file not found"
@@ -284,11 +301,9 @@ def stylesheet():
 
 @app.get("/script.js")
 def frontend_script():
-
     file_path = PROJECT_ROOT / "script.js"
 
     if not file_path.exists():
-
         raise HTTPException(
             status_code=404,
             detail="JavaScript file not found"
@@ -303,21 +318,26 @@ def frontend_script():
 # ------------------------------------------
 # HEALTH CHECK
 # ------------------------------------------
+
 @app.get("/health")
 def health():
-
     return {
         "status": "healthy",
         "assistant": "JESSY AI",
+        "version": "4.0.0",
         "company": "UBINTZE TECHNOLOGIES",
         "founder": "TEJAS GOWDA C",
         "co_founder": "BINDHUSHREE L",
         "ceo": "BINDHUSHREE L",
-        "ai_provider": "Groq",
-        "model": MODEL
+        "ai_provider": "Gemini",
+        "model": MODEL,
+        "ai_configured": gemini_client is not None,
     }
 
 
+# ------------------------------------------
+# OPENSTREETMAP TRIP DISCOVERY
+# ------------------------------------------
 
 @app.post("/trip/places")
 def search_trip_places(request: PlaceSearchRequest):
@@ -326,8 +346,10 @@ def search_trip_places(request: PlaceSearchRequest):
     cache_key = (request.category, location.casefold())
 
     with _OSM_SEARCH_LOCK:
+
         now = time.monotonic()
         cached = _OSM_CACHE.get(cache_key)
+
         if cached and cached[0] > now:
             return cached[1]
 
@@ -339,6 +361,7 @@ def search_trip_places(request: PlaceSearchRequest):
             "q": location,
             "limit": 1,
         })
+
         geocode_request = Request(
             f"{PHOTON_API_URL}?{geocode_params}",
             headers={
@@ -348,49 +371,67 @@ def search_trip_places(request: PlaceSearchRequest):
         )
 
         global _LAST_GEOCODER_REQUEST
+
         with _GEOCODER_RATE_LOCK:
             elapsed = time.monotonic() - _LAST_GEOCODER_REQUEST
+
             if elapsed < 1.05:
                 time.sleep(1.05 - elapsed)
+
             _LAST_GEOCODER_REQUEST = time.monotonic()
 
         try:
             with urlopen(geocode_request, timeout=8) as response:
-                geocode_data = json.loads(response.read().decode("utf-8"))
+                geocode_data = json.loads(
+                    response.read().decode("utf-8")
+                )
+
         except HTTPError as error:
-            logger.warning("OpenStreetMap geocoder returned HTTP %s", error.code)
+            logger.warning(
+                "Geocoder returned HTTP %s",
+                error.code
+            )
             raise HTTPException(
                 status_code=503,
-                detail="OpenStreetMap search is busy. Please try again shortly."
+                detail="OpenStreetMap search is busy. Try again shortly."
             ) from error
+
         except (URLError, TimeoutError, json.JSONDecodeError) as error:
-            logger.warning("Photon geocoding failed: %s", type(error).__name__)
+            logger.warning(
+                "Geocoding failed: %s",
+                type(error).__name__
+            )
             raise HTTPException(
                 status_code=502,
                 detail="OpenStreetMap search is temporarily unavailable."
             ) from error
 
         geocode_features = geocode_data.get("features", [])
+
         if not geocode_features:
             raise HTTPException(
                 status_code=404,
-                detail="Destination not found. Check the spelling and try again."
+                detail="Destination not found. Check the spelling."
             )
 
         try:
             coordinates = geocode_features[0]["geometry"]["coordinates"]
             longitude = float(coordinates[0])
             latitude = float(coordinates[1])
+
         except (KeyError, TypeError, ValueError) as error:
             raise HTTPException(
                 status_code=502,
                 detail="OpenStreetMap returned an invalid destination."
             ) from error
 
-        if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        if not (
+            -90 <= latitude <= 90
+            and -180 <= longitude <= 180
+        ):
             raise HTTPException(
                 status_code=502,
-                detail="OpenStreetMap returned an invalid destination."
+                detail="OpenStreetMap returned invalid coordinates."
             )
 
         place_filter = (
@@ -398,22 +439,29 @@ def search_trip_places(request: PlaceSearchRequest):
             if request.category == "hotel"
             else '["amenity"~"^(restaurant|cafe|fast_food|food_court)$"]'
         )
+
         overpass_query = (
             "[out:json][timeout:12];"
             f"(nwr(around:10000,{latitude},{longitude}){place_filter};);"
             "out center 30;"
         )
+
         provider_data = None
         last_overpass_error = None
+
         overpass_urls = list(dict.fromkeys([
             OVERPASS_API_URL,
             OVERPASS_FALLBACK_API_URL,
             OVERPASS_SECONDARY_API_URL,
         ]))
+
         for overpass_url in overpass_urls:
+
             overpass_request = Request(
                 overpass_url,
-                data=urlencode({"data": overpass_query}).encode("utf-8"),
+                data=urlencode({
+                    "data": overpass_query
+                }).encode("utf-8"),
                 headers={
                     "User-Agent": OSM_USER_AGENT,
                     "Accept": "application/json",
@@ -421,39 +469,62 @@ def search_trip_places(request: PlaceSearchRequest):
                 },
                 method="POST",
             )
+
             try:
                 with urlopen(overpass_request, timeout=15) as response:
-                    provider_data = json.loads(response.read().decode("utf-8"))
+                    provider_data = json.loads(
+                        response.read().decode("utf-8")
+                    )
                 break
+
             except HTTPError as error:
                 last_overpass_error = error
-                logger.warning("Overpass endpoint returned HTTP %s", error.code)
+                logger.warning(
+                    "Overpass returned HTTP %s",
+                    error.code
+                )
+
             except (URLError, TimeoutError, json.JSONDecodeError) as error:
                 last_overpass_error = error
-                logger.warning("Overpass endpoint failed: %s", type(error).__name__)
+                logger.warning(
+                    "Overpass failed: %s",
+                    type(error).__name__
+                )
 
         if provider_data is None:
+
             if isinstance(last_overpass_error, HTTPError):
                 raise HTTPException(
                     status_code=503,
-                    detail="OpenStreetMap search is busy. Please try again shortly."
+                    detail="OpenStreetMap search is busy. Try again shortly."
                 ) from last_overpass_error
+
             raise HTTPException(
                 status_code=502,
                 detail="OpenStreetMap search is temporarily unavailable."
             ) from last_overpass_error
 
         properties = geocode_features[0].get("properties", {})
+
         resolved_location = ", ".join(filter(None, [
             properties.get("name"),
             properties.get("city") or properties.get("town"),
             properties.get("state"),
             properties.get("country"),
         ])) or location
+
         places = []
+
         for element in provider_data.get("elements", []):
+
             tags = element.get("tags") or {}
-            name = tags.get("name") or tags.get("brand") or tags.get("operator")
+
+            name = (
+                tags.get("name")
+                or tags.get("brand")
+                or tags.get("operator")
+            )
+
             if not name:
                 continue
 
@@ -461,13 +532,16 @@ def search_trip_places(request: PlaceSearchRequest):
                 tags.get("addr:housenumber"),
                 tags.get("addr:street"),
             ]))
+
             address = ", ".join(filter(None, [
                 street,
                 tags.get("addr:city") or tags.get("addr:town"),
                 tags.get("addr:postcode"),
             ]))
+
             osm_type = element.get("type")
             osm_id = element.get("id")
+
             if osm_type not in {"node", "way", "relation"} or not osm_id:
                 continue
 
@@ -482,8 +556,13 @@ def search_trip_places(request: PlaceSearchRequest):
                 ),
                 "stars": tags.get("stars"),
                 "opening_hours": tags.get("opening_hours"),
-                "website": tags.get("contact:website") or tags.get("website"),
-                "maps_url": f"https://www.openstreetmap.org/{osm_type}/{osm_id}",
+                "website": (
+                    tags.get("contact:website")
+                    or tags.get("website")
+                ),
+                "maps_url": (
+                    f"https://www.openstreetmap.org/{osm_type}/{osm_id}"
+                ),
             })
 
         result = {
@@ -494,112 +573,103 @@ def search_trip_places(request: PlaceSearchRequest):
             "source": "OpenStreetMap contributors",
             "availability_verified": False,
             "message": (
-                "Listings may be incomplete. Room rates, booking fees, and "
-                "availability are not provided."
+                "Listings may be incomplete. Room rates, booking fees, "
+                "and availability are not provided."
                 if request.category == "hotel"
-                else "Listings may be incomplete or out of date; confirm directly with the venue."
+                else "Listings may be incomplete or out of date; "
+                     "confirm directly with the venue."
             ),
         }
-        _OSM_CACHE[cache_key] = (time.monotonic() + OSM_CACHE_TTL_SECONDS, result)
+
+        _OSM_CACHE[cache_key] = (
+            time.monotonic() + OSM_CACHE_TTL_SECONDS,
+            result
+        )
+
         return result
 
 
 # ------------------------------------------
-# CHAT POST API
+# GEMINI CHAT API
 # ------------------------------------------
 
 @app.post("/chat")
+@app.post("/api/chat")
 def chat(request: ChatRequest):
 
-    language_instruction = (
-
-        "Automatically detect the user's language "
-        "and respond in the same language."
-
-        if request.language.lower() == "auto"
-
-        else f"Respond in {request.language}."
-    )
-
-    messages = [
-
-        {
-            "role": "system",
-
-            "content": (
-                JESSY_INSTRUCTIONS
-                + "\n\n"
-                + language_instruction
-            )
-        }
-
-    ]
-
-    # Conversation history
-
-    for item in request.history:
-
-        messages.append({
-
-            "role": item.role,
-
-            "content": item.content
-
-        })
-
-    # Current user message
-
-    messages.append({
-
-        "role": "user",
-
-        "content": request.message
-
-    })
+    require_gemini()
 
     try:
+        response = gemini_client.models.generate_content(
+            model=MODEL,
+            contents=build_gemini_contents(request),
+            config=build_gemini_config(request),
+        )
 
-        completion_options = {
-            "model": MODEL,
-            "messages": messages,
-        }
-
-        if request.web_search:
-            completion_options["tools"] = [{"type": "browser_search"}]
-            completion_options["tool_choice"] = "required"
-
-        response = client.chat.completions.create(**completion_options)
-
-        reply = response.choices[0].message.content
+        reply = response.text
 
         if not reply:
-
-            raise ValueError("Empty AI response")
+            raise ValueError("Gemini returned an empty response.")
 
         return {
-
             "reply": reply,
-
             "assistant": "JESSY AI",
-
             "company": "UBINTZE TECHNOLOGIES",
-
-            "provider": "Groq",
-
+            "provider": "Gemini",
+            "model": MODEL,
             "web_search": request.web_search,
-
-            "status": "success"
-
+            "status": "success",
         }
 
-    except Exception as error:
+    except HTTPException:
+        raise
 
-        logger.exception("Groq request failed")
+    except Exception as error:
+        logger.exception("Gemini chat request failed")
 
         raise HTTPException(
-
             status_code=502,
+            detail=f"Gemini AI error: {type(error).__name__}"
+        ) from error
 
-            detail=f"Groq AI error: {type(error).__name__}"
 
-        )
+# ------------------------------------------
+# GEMINI STREAMING API
+# ------------------------------------------
+
+@app.post("/chat/stream")
+@app.post("/api/chat/stream")
+def chat_stream(request: ChatRequest):
+
+    require_gemini()
+
+    def generate():
+        try:
+            stream = gemini_client.models.generate_content_stream(
+                model=MODEL,
+                contents=build_gemini_contents(request),
+                config=build_gemini_config(request),
+            )
+
+            for chunk in stream:
+                if chunk.text:
+                    yield chunk.text
+
+        except Exception as error:
+            logger.exception("Gemini streaming request failed")
+
+            # The stream has already started, so return a readable
+            # error message instead of pretending the response succeeded.
+            yield (
+                "\n\n[JESSY AI error: "
+                f"{type(error).__name__}. Please try again.]"
+            )
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/plain; charset=utf-8",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no",
+        },
+    )

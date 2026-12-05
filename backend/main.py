@@ -280,27 +280,31 @@ def get_available_models():
 # LIVE WEB SEARCH + GROUNDING SOURCES
 # ------------------------------------------
 
-# Search only when the question is likely to need fresh information.
-# Ordinary explanations and coding help stay on the faster no-search path.
-
 LIVE_SEARCH_PATTERNS = [
     r"\b(latest|current|currently|today|tonight|tomorrow|yesterday|this week|"
     r"this month|recent|breaking|live|right now|as of \d{4})\b",
+
     r"\b(news|headlines|updates|announcement|release date|new version)\b",
+
     r"\b(weather|forecast|temperature|rainfall|air quality)\b",
+
     r"\b(price|prices|cost|rate|exchange rate|stock price|share price|"
     r"gold rate|petrol price|fuel price|crypto|bitcoin)\b",
+
     r"\b(who won|match score|live score|fixtures|upcoming match|sports results|tournament results)\b",
+
     r"\b(availability|available now|open now|opening hours|schedule|"
     r"timetable|result|score|standings|election results)\b",
+
     r"\b(near me|nearby|in my area|restaurants near|hotels near|"
     r"events near|flights|train status|traffic)\b",
+
     r"\b(who is the ceo|who is the founder)\b",
 ]
 
 
 def should_use_web_search(request: ChatRequest) -> bool:
-    """Honor an explicit search request and automatically search freshness-sensitive questions."""
+    """Automatically enable search for freshness-sensitive questions."""
 
     if request.web_search:
         return True
@@ -314,7 +318,7 @@ def should_use_web_search(request: ChatRequest) -> bool:
 
 
 def extract_grounding_sources(response_or_chunk) -> list[dict]:
-    """Read only URLs actually returned in Gemini grounding metadata."""
+    """Read URLs actually returned in Gemini grounding metadata."""
 
     try:
         payload = response_or_chunk.to_json_dict()
@@ -342,6 +346,7 @@ def extract_grounding_sources(response_or_chunk) -> list[dict]:
 
         for chunk in chunks:
             web_data = chunk.get("web") or {}
+
             uri = web_data.get("uri")
             title = web_data.get("title") or uri
 
@@ -351,6 +356,7 @@ def extract_grounding_sources(response_or_chunk) -> list[dict]:
                 and uri not in seen
             ):
                 seen.add(uri)
+
                 sources.append({
                     "title": str(title),
                     "url": uri,
@@ -362,7 +368,6 @@ def extract_grounding_sources(response_or_chunk) -> list[dict]:
         if isinstance(candidate, dict):
             add_candidate(candidate)
 
-    # Some SDK chunk objects expose grounding metadata at the top level.
     if not candidates:
         metadata = (
             payload.get("grounding_metadata")
@@ -370,12 +375,15 @@ def extract_grounding_sources(response_or_chunk) -> list[dict]:
             or {}
         )
 
-        for chunk in (
+        chunks = (
             metadata.get("grounding_chunks")
             or metadata.get("groundingChunks")
             or []
-        ):
+        )
+
+        for chunk in chunks:
             web_data = chunk.get("web") or {}
+
             uri = web_data.get("uri")
             title = web_data.get("title") or uri
 
@@ -385,6 +393,7 @@ def extract_grounding_sources(response_or_chunk) -> list[dict]:
                 and uri not in seen
             ):
                 seen.add(uri)
+
                 sources.append({
                     "title": str(title),
                     "url": uri,
@@ -393,32 +402,34 @@ def extract_grounding_sources(response_or_chunk) -> list[dict]:
     return sources
 
 
-def merge_grounding_sources(existing: list[dict], new_sources: list[dict]):
-    """Merge source lists without duplicating URLs."""
+def merge_grounding_sources(target: list[dict], incoming: list[dict]) -> None:
+    seen = {item.get("url") for item in target}
 
-    seen = {item["url"] for item in existing}
-
-    for source in new_sources:
-        if source.get("url") and source["url"] not in seen:
-            existing.append(source)
-            seen.add(source["url"])
+    for item in incoming:
+        if item.get("url") and item["url"] not in seen:
+            target.append(item)
+            seen.add(item["url"])
 
 
 def format_sources_markdown(sources: list[dict]) -> str:
-    """Format verified grounding URLs as clickable Markdown links."""
-
     if not sources:
         return ""
 
-    lines = ["\n\n---\n\n**Sources**"]
+    lines = ["", "", "**Sources**"]
 
     for source in sources:
         title = source.get("title") or source["url"]
-        url = source["url"]
-        safe_title = title.replace("[", "\\[").replace("]", "\\]")
-        lines.append(f"- [{safe_title}]({url})")
+
+        title = (
+            str(title)
+            .replace("[", r"\[")
+            .replace("]", r"\]")
+        )
+
+        lines.append(f"- [{title}]({source['url']})")
 
     return "\n".join(lines)
+
 
 # ------------------------------------------
 # GEMINI REQUEST HELPERS
@@ -451,7 +462,7 @@ def build_gemini_contents(request: ChatRequest):
 
 def build_gemini_config(
     request: ChatRequest,
-    web_search: bool | None = None,
+    web_search: bool | None = None
 ):
     language_instruction = (
         "Automatically detect the user's language and respond "
@@ -466,27 +477,19 @@ def build_gemini_config(
         else web_search
     )
 
-    search_instruction = ""
-
-    if search_enabled:
-        search_instruction = """
-LIVE SEARCH INSTRUCTIONS:
-
-1. Use Google Search grounding for current information.
-2. Prefer reliable and authoritative sources.
-3. Do not invent facts, dates, prices or statistics.
-4. Clearly distinguish confirmed facts from uncertainty.
-5. Use the search results to answer the user's actual question.
-6. Do not claim that a source supports a statement unless it does.
-7. If search results are insufficient, say so honestly.
-"""
+    search_instruction = (
+        "\n\nLIVE WEB SEARCH IS ENABLED: Use Google Search grounding for current "
+        "facts. Prefer reliable and recent sources. Do not invent source URLs. "
+        "If search results are unavailable or uncertain, say so clearly."
+        if search_enabled
+        else ""
+    )
 
     config_options = {
         "system_instruction": (
             JESSY_INSTRUCTIONS
             + "\n\n"
             + language_instruction
-            + "\n\n"
             + search_instruction
         ),
         "temperature": 0.7,
@@ -508,15 +511,8 @@ LIVE SEARCH INSTRUCTIONS:
 # ------------------------------------------
 
 def generate_chat_response(request: ChatRequest):
-    """
-    Try the primary model first.
-
-    The SDK retries temporary HTTP errors.
-    If the primary still fails with a retryable error,
-    try the fallback model.
-    """
-
     contents = build_gemini_contents(request)
+
     search_enabled = should_use_web_search(request)
 
     config = build_gemini_config(
@@ -528,7 +524,6 @@ def generate_chat_response(request: ChatRequest):
     last_error = None
 
     for index, model_name in enumerate(models):
-
         try:
             logger.info(
                 "Trying Gemini model: %s (Google Search: %s)",
@@ -545,14 +540,12 @@ def generate_chat_response(request: ChatRequest):
             reply = response.text
 
             if not reply:
-                raise RuntimeError(
-                    "Gemini returned an empty response."
-                )
+                raise RuntimeError("Gemini returned an empty response.")
 
             sources = extract_grounding_sources(response)
 
             logger.info(
-                "Gemini response completed using: %s; sources: %d",
+                "Gemini response completed using %s; grounded sources: %d",
                 model_name,
                 len(sources),
             )
@@ -684,6 +677,229 @@ def health():
         "ai_configured": gemini_client is not None,
     }
 
+
+# ------------------------------------------
+# OPENSTREETMAP TRIP DISCOVERY
+# ------------------------------------------
+
+@app.post("/trip/places")
+def search_trip_places(request: PlaceSearchRequest):
+
+    location = request.location.strip()
+
+    cache_key = (
+        request.category,
+        location.casefold(),
+    )
+
+    with _OSM_SEARCH_LOCK:
+
+        now = time.monotonic()
+
+        cached = _OSM_CACHE.get(cache_key)
+
+        if cached and cached[0] > now:
+            return cached[1]
+
+        for key, value in list(_OSM_CACHE.items()):
+            if value[0] <= now:
+                _OSM_CACHE.pop(key, None)
+
+        geocode_params = urlencode({
+            "q": location,
+            "limit": 1,
+        })
+
+        geocode_request = Request(
+            f"{PHOTON_API_URL}?{geocode_params}",
+            headers={
+                "User-Agent": OSM_USER_AGENT,
+                "Accept": "application/json",
+            },
+        )
+
+        global _LAST_GEOCODER_REQUEST
+
+        with _GEOCODER_RATE_LOCK:
+
+            elapsed = time.monotonic() - _LAST_GEOCODER_REQUEST
+
+            if elapsed < 1.05:
+                time.sleep(1.05 - elapsed)
+
+            _LAST_GEOCODER_REQUEST = time.monotonic()
+
+        try:
+            with urlopen(geocode_request, timeout=8) as response:
+                geocode_data = json.loads(
+                    response.read().decode("utf-8")
+                )
+
+        except HTTPError as error:
+            logger.warning(
+                "Geocoder HTTP error: %s",
+                error.code,
+            )
+
+            raise HTTPException(
+                status_code=503,
+                detail="OpenStreetMap search is busy. Try again shortly.",
+            ) from error
+
+        except (URLError, TimeoutError, json.JSONDecodeError) as error:
+            logger.warning(
+                "Geocoding failed: %s",
+                type(error).__name__,
+            )
+
+            raise HTTPException(
+                status_code=502,
+                detail="OpenStreetMap search is temporarily unavailable.",
+            ) from error
+
+        geocode_features = geocode_data.get("features", [])
+
+        if not geocode_features:
+            raise HTTPException(
+                status_code=404,
+                detail="Destination not found. Check the spelling.",
+            )
+
+        try:
+            coordinates = geocode_features[0]["geometry"]["coordinates"]
+
+            longitude = float(coordinates[0])
+            latitude = float(coordinates[1])
+
+        except (KeyError, TypeError, ValueError) as error:
+            raise HTTPException(
+                status_code=502,
+                detail="OpenStreetMap returned an invalid destination.",
+            ) from error
+
+        if not (
+            -90 <= latitude <= 90
+            and -180 <= longitude <= 180
+        ):
+            raise HTTPException(
+                status_code=502,
+                detail="OpenStreetMap returned invalid coordinates.",
+            )
+
+        place_filter = (
+            '["tourism"~"^(hotel|hostel|guest_house|motel|apartment|chalet)$"]'
+            if request.category == "hotel"
+            else '["amenity"~"^(restaurant|cafe|fast_food|food_court)$"]'
+        )
+
+        overpass_query = (
+            "[out:json][timeout:12];"
+            f"(nwr(around:10000,{latitude},{longitude}){place_filter};);"
+            "out center 30;"
+        )
+
+        provider_data = None
+        last_overpass_error = None
+
+        overpass_urls = list(dict.fromkeys([
+            OVERPASS_API_URL,
+            OVERPASS_FALLBACK_API_URL,
+            OVERPASS_SECONDARY_API_URL,
+        ]))
+
+        for overpass_url in overpass_urls:
+
+            overpass_request = Request(
+                overpass_url,
+                data=urlencode({
+                    "data": overpass_query
+                }).encode("utf-8"),
+                headers={
+                    "User-Agent": OSM_USER_AGENT,
+                    "Accept": "application/json",
+                    "Content-Type": "application/x-www-form-urlencoded",
+                },
+                method="POST",
+            )
+
+            try:
+                with urlopen(overpass_request, timeout=15) as response:
+                    provider_data = json.loads(
+                        response.read().decode("utf-8")
+                    )
+
+                break
+
+            except HTTPError as error:
+                last_overpass_error = error
+
+                logger.warning(
+                    "Overpass HTTP error: %s",
+                    error.code,
+                )
+
+            except (URLError, TimeoutError, json.JSONDecodeError) as error:
+                last_overpass_error = error
+
+                logger.warning(
+                    "Overpass failed: %s",
+                    type(error).__name__,
+                )
+
+        if provider_data is None:
+
+            if isinstance(last_overpass_error, HTTPError):
+                raise HTTPException(
+                    status_code=503,
+                    detail="OpenStreetMap search is busy. Try again shortly.",
+                ) from last_overpass_error
+
+            raise HTTPException(
+                status_code=502,
+                detail="OpenStreetMap search is temporarily unavailable.",
+            ) from last_overpass_error
+
+        properties = geocode_features[0].get("properties", {})
+
+        resolved_location = ", ".join(filter(None, [
+            properties.get("name"),
+            properties.get("city") or properties.get("town"),
+            properties.get("state"),
+            properties.get("country"),
+        ])) or location
+
+        places = []
+
+        for element in provider_data.get("elements", []):
+
+            tags = element.get("tags") or {}
+
+            name = (
+                tags.get("name")
+                or tags.get("brand")
+                or tags.get("operator")
+            )
+
+            if not name:
+                continue
+
+            street = " ".join(filter(None, [
+                tags.get("addr:housenumber"),
+                tags.get("addr:street"),
+            ]))
+
+            address = ", ".join(filter(None, [
+                street,
+                tags.get("addr:city") or tags.get("addr:town"),
+                tags.get("addr:postcode"),
+            ]))
+
+            osm_type = element.get("type")
+            osm_id = element.get("id")
+
+            if osm_type not in {"node", "way", "relation"} or not osm_id:
+                continue
+
             places.append({
                 "id": f"{osm_type}/{osm_id}",
                 "name": name,
@@ -727,6 +943,7 @@ def health():
 
         return result
 
+
 # ------------------------------------------
 # NORMAL CHAT ENDPOINTS
 # ------------------------------------------
@@ -753,8 +970,11 @@ def chat_stream(request: ChatRequest):
     def generate():
 
         models = get_available_models()
+
         contents = build_gemini_contents(request)
+
         search_enabled = should_use_web_search(request)
+
         config = build_gemini_config(
             request,
             web_search=search_enabled,
@@ -779,11 +999,11 @@ def chat_stream(request: ChatRequest):
                 )
 
                 for chunk in stream:
+
                     if chunk.text:
                         sent_text = True
                         yield chunk.text
 
-                    # Grounding metadata may arrive with a later/final chunk.
                     merge_grounding_sources(
                         grounded_sources,
                         extract_grounding_sources(chunk),
@@ -794,7 +1014,9 @@ def chat_stream(request: ChatRequest):
                         "Gemini returned an empty streaming response."
                     )
 
-                sources_markdown = format_sources_markdown(grounded_sources)
+                sources_markdown = format_sources_markdown(
+                    grounded_sources
+                )
 
                 if sources_markdown:
                     yield sources_markdown
@@ -815,8 +1037,6 @@ def chat_stream(request: ChatRequest):
                     type(error).__name__,
                 )
 
-                # Once text has been sent, switching models could
-                # duplicate or corrupt the response.
                 can_fallback = (
                     index == 0
                     and len(models) > 1

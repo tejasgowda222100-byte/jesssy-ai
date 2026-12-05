@@ -4,6 +4,7 @@ import logging
 import os
 import threading
 import time
+
 from pathlib import Path
 from typing import Literal
 from urllib.error import HTTPError, URLError
@@ -19,16 +20,16 @@ from google.genai import types
 from pydantic import BaseModel, Field
 
 
-# ==========================================
-# JESSY AI V4.0
+# ==================================================
+# JESSY AI V4.1
 # UBINTZE TECHNOLOGIES
 # Founder: TEJAS GOWDA C
 # Co-Founder & CEO: BINDHUSHREE L
-# ==========================================
+# ==================================================
 
 
 # ------------------------------------------
-# PROJECT CONFIGURATION
+# CONFIGURATION
 # ------------------------------------------
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -39,12 +40,18 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("jessy_ai")
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+
+MODEL = os.getenv(
+    "GEMINI_MODEL",
+    "gemini-3.5-flash-lite"
+)
 
 FALLBACK_MODEL = os.getenv(
     "GEMINI_FALLBACK_MODEL",
     "gemini-3.8-flash"
 )
+
+RETRYABLE_STATUS_CODES = [408, 429, 500, 502, 503, 504]
 
 gemini_client = (
     genai.Client(
@@ -56,14 +63,13 @@ gemini_client = (
                 max_delay=8.0,
                 exp_base=2.0,
                 jitter=1.0,
-                http_status_codes=[408, 429, 500, 502, 503, 504],
+                http_status_codes=RETRYABLE_STATUS_CODES,
             )
         ),
     )
     if GEMINI_API_KEY
     else None
 )
-
 
 
 # ------------------------------------------
@@ -90,7 +96,7 @@ OVERPASS_SECONDARY_API_URL = os.getenv(
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
 )
 
-OSM_USER_AGENT = "JESSY-AI/4.0 (https://jesssy-ai.vercel.app)"
+OSM_USER_AGENT = "JESSY-AI/4.1 (https://jesssy-ai.vercel.app)"
 
 OSM_CACHE_TTL_SECONDS = 900
 
@@ -106,8 +112,8 @@ _LAST_GEOCODER_REQUEST = 0.0
 
 app = FastAPI(
     title="JESSY AI",
-    description="JESSY AI V4.0 by UBINTZE TECHNOLOGIES",
-    version="4.0.0"
+    description="JESSY AI V4.1 by UBINTZE TECHNOLOGIES",
+    version="4.1.0",
 )
 
 app.add_middleware(
@@ -138,7 +144,7 @@ class ChatRequest(BaseModel):
 
     history: list[ChatMessage] = Field(
         default_factory=list,
-        max_length=20
+        max_length=20,
     )
 
     language: str = "auto"
@@ -151,7 +157,7 @@ class PlaceSearchRequest(BaseModel):
 
 
 # ------------------------------------------
-# JESSY AI IDENTITY AND PERSONALITY
+# JESSY AI IDENTITY
 # ------------------------------------------
 
 JESSY_INSTRUCTIONS = """
@@ -168,12 +174,12 @@ Co-Founder and CEO: BINDHUSHREE L
 AI Assistant: JESSY AI
 Developer: UBINTZE TECHNOLOGIES
 
-IMPORTANT IDENTITY RULES:
+IDENTITY RULES:
 
-1. The founder of UBINTZE TECHNOLOGIES is TEJAS GOWDA C.
+1. The founder is TEJAS GOWDA C.
 2. The co-founder and CEO is BINDHUSHREE L.
 3. JESSY AI was developed by UBINTZE TECHNOLOGIES.
-4. Never contradict the company information above.
+4. Never contradict these company details.
 5. Never invent company history or achievements.
 
 PERSONALITY:
@@ -208,16 +214,71 @@ You are JESSY AI, proudly developed by UBINTZE TECHNOLOGIES.
 
 
 # ------------------------------------------
-# GEMINI HELPERS
+# GEMINI ERROR HANDLING
 # ------------------------------------------
 
 def require_gemini():
     if gemini_client is None:
         raise HTTPException(
             status_code=503,
-            detail="Gemini is not configured. Check GEMINI_API_KEY in Render."
+            detail="Gemini is not configured. Check GEMINI_API_KEY.",
         )
 
+
+def get_error_code(error):
+    """Extract an HTTP/API status code from a Gemini SDK error."""
+
+    code = getattr(error, "code", None)
+
+    if code is None:
+        code = getattr(error, "status_code", None)
+
+    if code is None:
+        response = getattr(error, "response", None)
+        code = getattr(response, "status_code", None)
+
+    try:
+        return int(code) if code is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def is_retryable_error(error):
+    """Identify temporary errors that may benefit from model fallback."""
+
+    return get_error_code(error) in RETRYABLE_STATUS_CODES
+
+
+def get_safe_error_message(error):
+    code = get_error_code(error)
+
+    if code == 429:
+        return "Gemini is temporarily rate-limited. Please try again shortly."
+
+    if code in (500, 502, 503, 504, 408):
+        return "Gemini is temporarily unavailable. Please try again shortly."
+
+    if code in (401, 403):
+        return "Gemini authentication failed. Check the API configuration."
+
+    if code == 400:
+        return "Gemini rejected the request. Please check the request."
+
+    return "JESSY AI could not complete the request. Please try again."
+
+
+def get_available_models():
+    """Return unique primary and fallback models in priority order."""
+
+    return list(dict.fromkeys([
+        MODEL.strip(),
+        FALLBACK_MODEL.strip(),
+    ]))
+
+
+# ------------------------------------------
+# GEMINI REQUEST HELPERS
+# ------------------------------------------
 
 def build_gemini_contents(request: ChatRequest):
     contents = []
@@ -273,6 +334,93 @@ def build_gemini_config(request: ChatRequest):
 
 
 # ------------------------------------------
+# GEMINI NORMAL CHAT WITH FALLBACK
+# ------------------------------------------
+
+def generate_chat_response(request: ChatRequest):
+    """
+    Try the primary model first.
+
+    The SDK retries temporary HTTP errors.
+    If the primary still fails with a retryable error,
+    try the fallback model.
+    """
+
+    contents = build_gemini_contents(request)
+    config = build_gemini_config(request)
+
+    models = get_available_models()
+    last_error = None
+
+    for index, model_name in enumerate(models):
+
+        try:
+            logger.info("Trying Gemini model: %s", model_name)
+
+            response = gemini_client.models.generate_content(
+                model=model_name,
+                contents=contents,
+                config=config,
+            )
+
+            reply = response.text
+
+            if not reply:
+                raise RuntimeError(
+                    "Gemini returned an empty response."
+                )
+
+            logger.info(
+                "Gemini response completed using: %s",
+                model_name,
+            )
+
+            return {
+                "reply": reply,
+                "assistant": "JESSY AI",
+                "company": "UBINTZE TECHNOLOGIES",
+                "provider": "Gemini",
+                "model": model_name,
+                "web_search": request.web_search,
+                "status": "success",
+            }
+
+        except Exception as error:
+            last_error = error
+
+            logger.warning(
+                "Gemini model %s failed. Error type: %s",
+                model_name,
+                type(error).__name__,
+            )
+
+            can_fallback = (
+                index == 0
+                and len(models) > 1
+                and is_retryable_error(error)
+            )
+
+            if can_fallback:
+                logger.warning(
+                    "Switching from %s to fallback model %s",
+                    model_name,
+                    models[1],
+                )
+                continue
+
+            logger.exception(
+                "Gemini request failed using %s",
+                model_name,
+            )
+            break
+
+    raise HTTPException(
+        status_code=503,
+        detail=get_safe_error_message(last_error),
+    )
+
+
+# ------------------------------------------
 # HOME PAGE
 # ------------------------------------------
 
@@ -286,15 +434,15 @@ def home():
             "company": "UBINTZE TECHNOLOGIES",
             "founder": "TEJAS GOWDA C",
             "co_founder": "BINDHUSHREE L",
-            "version": "4.0.0",
-            "message": "JESSY AI Backend is running."
+            "version": "4.1.0",
+            "message": "JESSY AI Backend is running.",
         }
 
     return FileResponse(file_path)
 
 
 # ------------------------------------------
-# CSS FILE
+# CSS
 # ------------------------------------------
 
 @app.get("/style.css")
@@ -304,17 +452,17 @@ def stylesheet():
     if not file_path.exists():
         raise HTTPException(
             status_code=404,
-            detail="CSS file not found"
+            detail="CSS file not found",
         )
 
     return FileResponse(
         file_path,
-        media_type="text/css"
+        media_type="text/css",
     )
 
 
 # ------------------------------------------
-# JAVASCRIPT FILE
+# JAVASCRIPT
 # ------------------------------------------
 
 @app.get("/script.js")
@@ -324,12 +472,12 @@ def frontend_script():
     if not file_path.exists():
         raise HTTPException(
             status_code=404,
-            detail="JavaScript file not found"
+            detail="JavaScript file not found",
         )
 
     return FileResponse(
         file_path,
-        media_type="text/javascript"
+        media_type="text/javascript",
     )
 
 
@@ -342,13 +490,14 @@ def health():
     return {
         "status": "healthy",
         "assistant": "JESSY AI",
-        "version": "4.0.0",
+        "version": "4.1.0",
         "company": "UBINTZE TECHNOLOGIES",
         "founder": "TEJAS GOWDA C",
         "co_founder": "BINDHUSHREE L",
         "ceo": "BINDHUSHREE L",
         "ai_provider": "Gemini",
         "model": MODEL,
+        "fallback_model": FALLBACK_MODEL,
         "ai_configured": gemini_client is not None,
     }
 
@@ -406,22 +555,22 @@ def search_trip_places(request: PlaceSearchRequest):
 
         except HTTPError as error:
             logger.warning(
-                "Geocoder returned HTTP %s",
-                error.code
+                "Geocoder HTTP error: %s",
+                error.code,
             )
             raise HTTPException(
                 status_code=503,
-                detail="OpenStreetMap search is busy. Try again shortly."
+                detail="OpenStreetMap search is busy. Try again shortly.",
             ) from error
 
         except (URLError, TimeoutError, json.JSONDecodeError) as error:
             logger.warning(
                 "Geocoding failed: %s",
-                type(error).__name__
+                type(error).__name__,
             )
             raise HTTPException(
                 status_code=502,
-                detail="OpenStreetMap search is temporarily unavailable."
+                detail="OpenStreetMap search is temporarily unavailable.",
             ) from error
 
         geocode_features = geocode_data.get("features", [])
@@ -429,7 +578,7 @@ def search_trip_places(request: PlaceSearchRequest):
         if not geocode_features:
             raise HTTPException(
                 status_code=404,
-                detail="Destination not found. Check the spelling."
+                detail="Destination not found. Check the spelling.",
             )
 
         try:
@@ -440,7 +589,7 @@ def search_trip_places(request: PlaceSearchRequest):
         except (KeyError, TypeError, ValueError) as error:
             raise HTTPException(
                 status_code=502,
-                detail="OpenStreetMap returned an invalid destination."
+                detail="OpenStreetMap returned an invalid destination.",
             ) from error
 
         if not (
@@ -449,7 +598,7 @@ def search_trip_places(request: PlaceSearchRequest):
         ):
             raise HTTPException(
                 status_code=502,
-                detail="OpenStreetMap returned invalid coordinates."
+                detail="OpenStreetMap returned invalid coordinates.",
             )
 
         place_filter = (
@@ -498,15 +647,15 @@ def search_trip_places(request: PlaceSearchRequest):
             except HTTPError as error:
                 last_overpass_error = error
                 logger.warning(
-                    "Overpass returned HTTP %s",
-                    error.code
+                    "Overpass HTTP error: %s",
+                    error.code,
                 )
 
             except (URLError, TimeoutError, json.JSONDecodeError) as error:
                 last_overpass_error = error
                 logger.warning(
                     "Overpass failed: %s",
-                    type(error).__name__
+                    type(error).__name__,
                 )
 
         if provider_data is None:
@@ -514,12 +663,12 @@ def search_trip_places(request: PlaceSearchRequest):
             if isinstance(last_overpass_error, HTTPError):
                 raise HTTPException(
                     status_code=503,
-                    detail="OpenStreetMap search is busy. Try again shortly."
+                    detail="OpenStreetMap search is busy. Try again shortly.",
                 ) from last_overpass_error
 
             raise HTTPException(
                 status_code=502,
-                detail="OpenStreetMap search is temporarily unavailable."
+                detail="OpenStreetMap search is temporarily unavailable.",
             ) from last_overpass_error
 
         properties = geocode_features[0].get("properties", {})
@@ -601,14 +750,14 @@ def search_trip_places(request: PlaceSearchRequest):
 
         _OSM_CACHE[cache_key] = (
             time.monotonic() + OSM_CACHE_TTL_SECONDS,
-            result
+            result,
         )
 
         return result
 
 
 # ------------------------------------------
-# GEMINI CHAT API
+# NORMAL CHAT ENDPOINTS
 # ------------------------------------------
 
 @app.post("/chat")
@@ -617,42 +766,11 @@ def chat(request: ChatRequest):
 
     require_gemini()
 
-    try:
-        response = gemini_client.models.generate_content(
-            model=MODEL,
-            contents=build_gemini_contents(request),
-            config=build_gemini_config(request),
-        )
-
-        reply = response.text
-
-        if not reply:
-            raise ValueError("Gemini returned an empty response.")
-
-        return {
-            "reply": reply,
-            "assistant": "JESSY AI",
-            "company": "UBINTZE TECHNOLOGIES",
-            "provider": "Gemini",
-            "model": MODEL,
-            "web_search": request.web_search,
-            "status": "success",
-        }
-
-    except HTTPException:
-        raise
-
-    except Exception as error:
-        logger.exception("Gemini chat request failed")
-
-        raise HTTPException(
-            status_code=502,
-            detail=f"Gemini AI error: {type(error).__name__}"
-        ) from error
+    return generate_chat_response(request)
 
 
 # ------------------------------------------
-# GEMINI STREAMING API
+# STREAMING CHAT WITH MODEL FALLBACK
 # ------------------------------------------
 
 @app.post("/chat/stream")
@@ -662,26 +780,79 @@ def chat_stream(request: ChatRequest):
     require_gemini()
 
     def generate():
-        try:
-            stream = gemini_client.models.generate_content_stream(
-                model=MODEL,
-                contents=build_gemini_contents(request),
-                config=build_gemini_config(request),
-            )
 
-            for chunk in stream:
-                if chunk.text:
-                    yield chunk.text
+        models = get_available_models()
+        contents = build_gemini_contents(request)
+        config = build_gemini_config(request)
 
-        except Exception as error:
-            logger.exception("Gemini streaming request failed")
+        for index, model_name in enumerate(models):
 
-            # The stream has already started, so return a readable
-            # error message instead of pretending the response succeeded.
-            yield (
-                "\n\n[JESSY AI error: "
-                f"{type(error).__name__}. Please try again.]"
-            )
+            sent_text = False
+
+            try:
+                logger.info(
+                    "Starting Gemini stream using %s",
+                    model_name,
+                )
+
+                stream = gemini_client.models.generate_content_stream(
+                    model=model_name,
+                    contents=contents,
+                    config=config,
+                )
+
+                for chunk in stream:
+
+                    if chunk.text:
+                        sent_text = True
+                        yield chunk.text
+
+                if not sent_text:
+                    raise RuntimeError(
+                        "Gemini returned an empty streaming response."
+                    )
+
+                logger.info(
+                    "Gemini stream completed using %s",
+                    model_name,
+                )
+                return
+
+            except Exception as error:
+
+                logger.warning(
+                    "Gemini stream failed on %s: %s",
+                    model_name,
+                    type(error).__name__,
+                )
+
+                # Once text has been sent, switching models could
+                # duplicate or corrupt the response.
+                can_fallback = (
+                    index == 0
+                    and len(models) > 1
+                    and not sent_text
+                    and is_retryable_error(error)
+                )
+
+                if can_fallback:
+                    logger.warning(
+                        "Streaming fallback: %s -> %s",
+                        model_name,
+                        models[1],
+                    )
+                    continue
+
+                logger.exception(
+                    "Gemini streaming failed using %s",
+                    model_name,
+                )
+
+                yield (
+                    "\n\n[JESSY AI error: "
+                    f"{get_safe_error_message(error)}]"
+                )
+                return
 
     return StreamingResponse(
         generate(),
@@ -691,3 +862,8 @@ def chat_stream(request: ChatRequest):
             "X-Accel-Buffering": "no",
         },
     )
+
+
+# ------------------------------------------
+# END OF JESSY AI V4.1 BACKEND
+# ------------------------------------------

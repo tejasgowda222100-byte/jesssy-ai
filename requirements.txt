@@ -1,6 +1,7 @@
-fastapi==0.162.2
-uvicorn==0.54.0
-openai==3.49.0
-python-dotenv==1.2.4
+
+fastapi
+uvicorn[standard]
+google-genai
 python-dotenv
-Installing required dependencies from pyproject.toml...
+pydantic
+requests

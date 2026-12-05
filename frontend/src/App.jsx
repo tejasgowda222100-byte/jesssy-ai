@@ -1,12 +1,12 @@
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { supabase } from "./supabaseClient";
 import "./App.css";
 
 // ==========================================
-// JESSY AI V4.0 CONFIGURATION
+// JESSY AI V4.1 CONFIGURATION
 // ==========================================
 
 const API_URL = (
@@ -15,9 +15,7 @@ const API_URL = (
 ).replace(/\/+$/, "");
 
 const CHAT_STREAM_URL = `${API_URL}/api/chat/stream`;
-
 const MAX_HISTORY_MESSAGES = 10;
-
 const MARKDOWN_PLUGINS = [remarkGfm];
 
 // ==========================================
@@ -43,11 +41,10 @@ function AuthScreen() {
       const cleanEmail = email.trim();
 
       if (mode === "signup") {
-        const { data, error } =
-          await supabase.auth.signUp({
-            email: cleanEmail,
-            password,
-          });
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+        });
 
         if (error) throw error;
 
@@ -59,18 +56,15 @@ function AuthScreen() {
           setNotice("Account created successfully!");
         }
       } else {
-        const { error } =
-          await supabase.auth.signInWithPassword({
-            email: cleanEmail,
-            password,
-          });
+        const { error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
 
         if (error) throw error;
       }
     } catch (err) {
-      setError(
-        err.message || "Authentication failed."
-      );
+      setError(err.message || "Authentication failed.");
     } finally {
       setLoading(false);
     }
@@ -79,7 +73,6 @@ function AuthScreen() {
   return (
     <main className="auth-page">
       <section className="auth-card">
-
         <div className="brand-orb auth-orb">
           <span>J</span>
         </div>
@@ -102,10 +95,7 @@ function AuthScreen() {
             : "Create an account to start using JESSY AI."}
         </p>
 
-        <form
-          onSubmit={handleAuth}
-          className="auth-form"
-        >
+        <form onSubmit={handleAuth} className="auth-form">
           <label htmlFor="auth-email">
             Email address
           </label>
@@ -115,9 +105,7 @@ function AuthScreen() {
             type="email"
             autoComplete="email"
             value={email}
-            onChange={(e) =>
-              setEmail(e.target.value)
-            }
+            onChange={(event) => setEmail(event.target.value)}
             placeholder="you@example.com"
             required
           />
@@ -135,30 +123,21 @@ function AuthScreen() {
                 : "new-password"
             }
             value={password}
-            onChange={(e) =>
-              setPassword(e.target.value)
-            }
+            onChange={(event) => setPassword(event.target.value)}
             placeholder="At least 6 characters"
             minLength={6}
             required
           />
 
           {error && (
-            <p className="auth-error">
-              {error}
-            </p>
+            <p className="auth-error">{error}</p>
           )}
 
           {notice && (
-            <p className="auth-notice">
-              {notice}
-            </p>
+            <p className="auth-notice">{notice}</p>
           )}
 
-          <button
-            type="submit"
-            disabled={loading}
-          >
+          <button type="submit" disabled={loading}>
             {loading
               ? "Please wait..."
               : mode === "login"
@@ -177,26 +156,20 @@ function AuthScreen() {
           <button
             type="button"
             onClick={() => {
-              setMode(
-                mode === "login"
-                  ? "signup"
-                  : "login"
+              setMode((current) =>
+                current === "login" ? "signup" : "login"
               );
-
               setError("");
               setNotice("");
             }}
           >
-            {mode === "login"
-              ? "Sign up"
-              : "Sign in"}
+            {mode === "login" ? "Sign up" : "Sign in"}
           </button>
         </p>
 
         <footer>
           JESSY AI by UBINTZE TECHNOLOGIES
         </footer>
-
       </section>
     </main>
   );
@@ -207,26 +180,21 @@ function AuthScreen() {
 // ==========================================
 
 export default function App() {
-
   const [session, setSession] = useState(null);
-  const [authLoading, setAuthLoading] =
-    useState(true);
+  const [authLoading, setAuthLoading] = useState(true);
 
   const [chats, setChats] = useState([]);
-  const [activeChatId, setActiveChatId] =
-    useState(null);
+  const [activeChatId, setActiveChatId] = useState(null);
 
   const [input, setInput] = useState("");
-
   const [loading, setLoading] = useState(false);
-  const [chatLoading, setChatLoading] =
-    useState(false);
+  const [chatLoading, setChatLoading] = useState(false);
 
-  const [cloudError, setCloudError] =
-    useState("");
+  const [cloudError, setCloudError] = useState("");
+  const [streamingText, setStreamingText] = useState("");
 
-  const [streamingText, setStreamingText] =
-    useState("");
+  const authEventReceived = useRef(false);
+  const userIdRef = useRef(null);
 
   const user = session?.user;
 
@@ -237,6 +205,18 @@ export default function App() {
   useEffect(() => {
     let mounted = true;
 
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(
+      (_event, newSession) => {
+        authEventReceived.current = true;
+
+        if (mounted) {
+          setSession(newSession);
+        }
+      }
+    );
+
     async function restoreSession() {
       try {
         const { data, error } =
@@ -244,14 +224,18 @@ export default function App() {
 
         if (error) throw error;
 
-        if (mounted) {
+        if (mounted && !authEventReceived.current) {
           setSession(data?.session ?? null);
         }
       } catch (error) {
         console.error(
-          "Session restoration error:",
+          "JESSY session restoration error:",
           error
         );
+
+        if (mounted) {
+          setSession(null);
+        }
       } finally {
         if (mounted) {
           setAuthLoading(false);
@@ -261,21 +245,29 @@ export default function App() {
 
     restoreSession();
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(
-      (_event, newSession) => {
-        if (mounted) {
-          setSession(newSession);
-        }
-      }
-    );
-
     return () => {
       mounted = false;
       subscription.unsubscribe();
     };
   }, []);
+
+  // ========================================
+  // RESET USER-SPECIFIC STATE ON ACCOUNT CHANGE
+  // ========================================
+
+  useEffect(() => {
+    const currentUserId = user?.id ?? null;
+
+    if (userIdRef.current !== currentUserId) {
+      userIdRef.current = currentUserId;
+
+      setChats([]);
+      setActiveChatId(null);
+      setInput("");
+      setStreamingText("");
+      setCloudError("");
+    }
+  }, [user?.id]);
 
   // ========================================
   // LOAD USER CLOUD CONVERSATIONS
@@ -310,17 +302,29 @@ export default function App() {
 
         if (cancelled) return;
 
-        const formattedChats = (data || []).map(
-          (chat) => ({
-            ...chat,
-            messages: Array.isArray(chat.messages)
-              ? chat.messages
-              : [],
-          })
-        );
+        const formattedChats = (data || []).map((chat) => ({
+          ...chat,
+          messages: Array.isArray(chat.messages)
+            ? chat.messages
+            : [],
+        }));
 
         setChats(formattedChats);
 
+        // IMPORTANT:
+        // Restore the most recent conversation after refresh.
+
+        setActiveChatId((currentId) => {
+          const existingChat = formattedChats.find(
+            (chat) => chat.id === currentId
+          );
+
+          return (
+            existingChat?.id ??
+            formattedChats[0]?.id ??
+            null
+          );
+        });
       } catch (error) {
         if (!cancelled) {
           console.error(
@@ -330,7 +334,7 @@ export default function App() {
 
           setCloudError(
             "Unable to load cloud chat history: " +
-            error.message
+              error.message
           );
         }
       } finally {
@@ -355,11 +359,11 @@ export default function App() {
     () =>
       chats.find(
         (chat) => chat.id === activeChatId
-      ),
+      ) ?? null,
     [chats, activeChatId]
   );
 
-  const messages = activeChat?.messages || [];
+  const messages = activeChat?.messages ?? [];
 
   // ========================================
   // SAVE CONVERSATION TO SUPABASE
@@ -367,9 +371,7 @@ export default function App() {
 
   async function saveCloudChat(chat) {
     if (!user?.id) {
-      throw new Error(
-        "You must sign in first."
-      );
+      throw new Error("You must sign in first.");
     }
 
     const row = {
@@ -387,11 +389,7 @@ export default function App() {
       });
 
     if (error) {
-      console.error(
-        "Cloud save error:",
-        error
-      );
-
+      console.error("Cloud save error:", error);
       throw error;
     }
   }
@@ -401,7 +399,7 @@ export default function App() {
   // ========================================
 
   function newChat() {
-    if (loading) return;
+    if (loading || chatLoading) return;
 
     setActiveChatId(null);
     setInput("");
@@ -478,6 +476,7 @@ export default function App() {
 
       chat = {
         id: chatId,
+        user_id: user.id,
         title:
           text.length > 35
             ? text.slice(0, 35) + "..."
@@ -491,17 +490,13 @@ export default function App() {
       ]);
 
       setActiveChatId(chatId);
-
     } else {
       chat = {
         ...activeChat,
         messages: updatedMessages,
       };
 
-      updateChat(
-        chatId,
-        updatedMessages
-      );
+      updateChat(chatId, updatedMessages);
     }
 
     setInput("");
@@ -512,28 +507,24 @@ export default function App() {
     let aiReply = "";
 
     try {
-
-      // Save user message first.
+      // Save the user message first.
 
       await saveCloudChat(chat);
 
       // ====================================
-      // CONNECT TO JESSY AI V4 BACKEND
+      // CONNECT TO JESSY AI BACKEND
       // ====================================
 
       const response = await fetch(
         CHAT_STREAM_URL,
         {
           method: "POST",
-
           headers: {
             "Content-Type": "application/json",
             Accept: "text/plain",
           },
-
           body: JSON.stringify({
             message: text,
-
             history: previousMessages
               .slice(-MAX_HISTORY_MESSAGES)
               .map((message) => ({
@@ -549,20 +540,17 @@ export default function App() {
       // ====================================
 
       if (!response.ok) {
-        let errorMessage =
-          "JESSY AI server error.";
+        let errorMessage = "JESSY AI server error.";
 
         try {
-          const errorData =
-            await response.json();
+          const errorData = await response.json();
 
           errorMessage =
             errorData.detail ||
             errorData.error ||
             errorMessage;
-
         } catch {
-          // Keep default error message.
+          // Use default error message.
         }
 
         throw new Error(errorMessage);
@@ -579,30 +567,22 @@ export default function App() {
       }
 
       // ====================================
-      // READ RAW TEXT STREAM
+      // READ STREAM
       // ====================================
 
-      const reader =
-        response.body.getReader();
-
-      const decoder =
-        new TextDecoder();
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
 
       let lastUpdate = 0;
 
       while (true) {
-
-        const { done, value } =
-          await reader.read();
+        const { done, value } = await reader.read();
 
         if (done) break;
 
-        aiReply += decoder.decode(
-          value,
-          { stream: true }
-        );
-
-        // Update UI while response arrives.
+        aiReply += decoder.decode(value, {
+          stream: true,
+        });
 
         if (Date.now() - lastUpdate >= 50) {
           const partialMessages = [
@@ -613,11 +593,7 @@ export default function App() {
             },
           ];
 
-          updateChat(
-            chatId,
-            partialMessages
-          );
-
+          updateChat(chatId, partialMessages);
           setStreamingText(aiReply);
 
           lastUpdate = Date.now();
@@ -646,11 +622,7 @@ export default function App() {
         },
       ];
 
-      updateChat(
-        chatId,
-        finalMessages
-      );
-
+      updateChat(chatId, finalMessages);
       setStreamingText("");
 
       // Save completed conversation.
@@ -659,13 +631,8 @@ export default function App() {
         ...chat,
         messages: finalMessages,
       });
-
     } catch (error) {
-
-      console.error(
-        "JESSY AI chat error:",
-        error
-      );
+      console.error("JESSY AI chat error:", error);
 
       const errorText = aiReply
         ? aiReply +
@@ -680,11 +647,7 @@ export default function App() {
         },
       ];
 
-      updateChat(
-        chatId,
-        finalMessages
-      );
-
+      updateChat(chatId, finalMessages);
       setStreamingText("");
 
       try {
@@ -692,18 +655,14 @@ export default function App() {
           ...chat,
           messages: finalMessages,
         });
-
       } catch (saveError) {
-
         setCloudError(
           "Cloud save failed: " +
-          saveError.message +
-          ". Your latest conversation may not be saved online."
+            saveError.message +
+            ". Your latest conversation may not be saved online."
         );
       }
-
     } finally {
-
       setLoading(false);
       setStreamingText("");
     }
@@ -724,21 +683,24 @@ export default function App() {
 
     if (error) {
       setCloudError(
-        "Unable to delete chat: " +
-        error.message
+        "Unable to delete chat: " + error.message
       );
-
       return;
     }
 
     setChats((previous) =>
-      previous.filter(
-        (chat) => chat.id !== id
-      )
+      previous.filter((chat) => chat.id !== id)
     );
 
     if (activeChatId === id) {
-      setActiveChatId(null);
+      const remainingChats = chats.filter(
+        (chat) => chat.id !== id
+      );
+
+      setActiveChatId(
+        remainingChats[0]?.id ?? null
+      );
+
       setInput("");
     }
   }
@@ -770,9 +732,8 @@ export default function App() {
     if (error) {
       setCloudError(
         "Unable to delete conversations: " +
-        error.message
+          error.message
       );
-
       return;
     }
 
@@ -789,13 +750,11 @@ export default function App() {
   async function signOut() {
     if (loading) return;
 
-    const { error } =
-      await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
 
     if (error) {
       setCloudError(
-        "Sign out failed: " +
-        error.message
+        "Sign out failed: " + error.message
       );
     }
   }
@@ -826,31 +785,24 @@ export default function App() {
 
   return (
     <div className="app">
-
       {/* SIDEBAR */}
 
       <aside className="sidebar">
-
         <div className="brand">
-
           <div className="brand-orb">
             <span>J</span>
           </div>
 
           <div className="brand-name">
             <strong>JESSY AI</strong>
-
-            <small>
-              INTELLIGENCE SYSTEM
-            </small>
+            <small>INTELLIGENCE SYSTEM</small>
           </div>
-
         </div>
 
         <button
           className="new-chat-button"
           onClick={newChat}
-          disabled={loading}
+          disabled={loading || chatLoading}
         >
           + New Chat
         </button>
@@ -858,7 +810,6 @@ export default function App() {
         {/* CHAT HISTORY */}
 
         <div className="history-title">
-
           {chats.length > 0 && (
             <button
               className="delete-all-button"
@@ -870,33 +821,31 @@ export default function App() {
           )}
 
           CHAT HISTORY
-
         </div>
 
         <div className="chat-history">
-
           {chatLoading && (
             <p className="history-status">
               Loading chats...
             </p>
           )}
 
-          {chats.map((chat) => (
+          {!chatLoading && chats.length === 0 && (
+            <p className="history-status">
+              No conversations yet.
+            </p>
+          )}
 
+          {chats.map((chat) => (
             <div
               key={chat.id}
               className={`history-item ${
-                activeChatId === chat.id
-                  ? "active"
-                  : ""
+                activeChatId === chat.id ? "active" : ""
               }`}
             >
-
               <button
                 className="history-open"
-                onClick={() =>
-                  openChat(chat.id)
-                }
+                onClick={() => openChat(chat.id)}
                 title={chat.title}
                 disabled={loading}
               >
@@ -905,25 +854,19 @@ export default function App() {
 
               <button
                 className="history-delete"
-                onClick={() =>
-                  deleteChat(chat.id)
-                }
+                onClick={() => deleteChat(chat.id)}
                 title="Delete conversation"
                 disabled={loading}
               >
                 ×
               </button>
-
             </div>
-
           ))}
-
         </div>
 
         {/* ACCOUNT */}
 
         <div className="account-panel">
-
           <span title={user.email}>
             {user.email}
           </span>
@@ -934,23 +877,20 @@ export default function App() {
           >
             Sign Out
           </button>
-
         </div>
 
         <div className="sidebar-bottom">
           UBINTZE TECHNOLOGIES
         </div>
-
       </aside>
 
       {/* MAIN CHAT AREA */}
 
       <main className="chat-area">
-
         {/* HEADER */}
 
         <header className="header">
-          <h3>JESSY AI V4.0</h3>
+          <h3>JESSY AI V4.1</h3>
         </header>
 
         {/* CLOUD ERROR */}
@@ -964,13 +904,9 @@ export default function App() {
         {/* MESSAGES */}
 
         <div className="messages">
-
           {messages.length === 0 && (
             <div className="welcome">
-
-              <h1>
-                Hello, I'm JESSY AI.
-              </h1>
+              <h1>Hello, I'm JESSY AI.</h1>
 
               <p>
                 Your AI. Your Ideas. Your Future.
@@ -979,17 +915,14 @@ export default function App() {
               <p>
                 How can I help you today?
               </p>
-
             </div>
           )}
 
           {messages.map((message, index) => (
-
             <div
               key={`${activeChatId}-${index}`}
               className={`message ${message.role}`}
             >
-
               <div className="message-name">
                 {message.role === "user"
                   ? "You"
@@ -997,41 +930,31 @@ export default function App() {
               </div>
 
               <div className="message-content">
-
                 <ReactMarkdown
                   remarkPlugins={MARKDOWN_PLUGINS}
                 >
                   {message.content || ""}
                 </ReactMarkdown>
-
               </div>
-
             </div>
-
           ))}
 
           {/* THINKING INDICATOR */}
 
           {loading && !streamingText && (
             <div className="message assistant">
-
               <div className="message-name">
                 JESSY AI
               </div>
 
-              <p>
-                Thinking...
-              </p>
-
+              <p>Thinking...</p>
             </div>
           )}
-
         </div>
 
         {/* MESSAGE INPUT */}
 
         <div className="input-area">
-
           <textarea
             value={input}
             onChange={(event) =>
@@ -1061,7 +984,6 @@ export default function App() {
           >
             {loading ? "..." : "Send"}
           </button>
-
         </div>
 
         {/* FOOTER */}
@@ -1069,9 +991,7 @@ export default function App() {
         <footer>
           JESSY AI by UBINTZE TECHNOLOGIES
         </footer>
-
       </main>
-
     </div>
   );
 }

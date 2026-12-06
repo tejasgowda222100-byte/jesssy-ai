@@ -1384,3 +1384,9 @@ button:disabled {
   height: 1px;
   background: #444;
 }
+.jessy-signin-icon {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  border-radius: 4px;
+}

@@ -131,7 +131,11 @@
         <button type="button" class="palette-option" data-palette-choice="cosmic" aria-pressed="true"><span class="palette-dots cosmic-dots"></span><span><b>Cosmic Sunset</b><small>Plum · coral · amber · violet</small></span></button>
       </div>
     </div>
-    <p id="authStatus" class="auth-status" role="status" aria-live="polite"></p>
+    <div id="accountControls" class="account-controls" hidden>
+      <p id="authStatus" class="auth-status" role="status" aria-live="polite"></p>
+      <button type="button" id="switchAccountButton" class="account-action" hidden>Switch Google account</button>
+      <button type="button" id="signOutButton" class="account-action" hidden>Sign out</button>
+    </div>
   </header>
 
   <main id="home" class="app-main">

@@ -133,7 +133,7 @@ _LAST_GEOCODER_REQUEST = 0.0
 
 app = FastAPI(
     title="JESSY AI",
-    description="JESSY AI developed by UBINTZE TECHNOLOGIES",
+    description="JESSY AI developed by UBINTZE TECHNOLOGY",
     version=APP_VERSION,
 )
 
@@ -455,19 +455,19 @@ JESSY_INSTRUCTIONS = """
 IDENTITY:
 
 You are JESSY AI V4.3.2, an advanced multilingual AI assistant
-developed by UBINTZE TECHNOLOGIES.
+developed by UBINTZE TECHNOLOGY.
 
 COMPANY INFORMATION:
 
-Company: UBINTZE TECHNOLOGIES
+Company: UBINTZE TECHNOLOGY
 Founder: TEJAS GOWDA C
 AI Assistant: JESSY AI
-Developer: UBINTZE TECHNOLOGIES
+Developer: UBINTZE TECHNOLOGY
 
 IDENTITY RULES:
 
 1. The founder is TEJAS GOWDA C.
-3. JESSY AI was developed by UBINTZE TECHNOLOGIES.
+3. JESSY AI was developed by UBINTZE TECHNOLOGY.
 4. Never contradict this company information.
 5. Never invent company history, awards, or achievements.
 
@@ -529,7 +529,7 @@ WEB SEARCH AND FACT CHECKING:
 12. If a source has no publication date, do not invent one.
 13. Never claim to have searched when web search was disabled.
 
-You are JESSY AI, proudly developed by UBINTZE TECHNOLOGIES.
+You are JESSY AI, proudly developed by UBINTZE TECHNOLOGY.
 """
 
 
@@ -1152,7 +1152,7 @@ def home():
         return {
             "assistant": "JESSY AI",
             "version": APP_VERSION,
-            "company": "UBINTZE TECHNOLOGIES",
+            "company": "UBINTZE TECHNOLOGY",
             "founder": "TEJAS GOWDA C",
             "message": "JESSY AI Backend is running.",
         }
@@ -1254,7 +1254,7 @@ def health():
         "status": "healthy",
         "assistant": "JESSY AI",
         "version": APP_VERSION,
-        "company": "UBINTZE TECHNOLOGIES",
+        "company": "UBINTZE TECHNOLOGY",
         "founder": "TEJAS GOWDA C",
         "ai_provider": "Groq",
         "model": GROQ_MODEL,
@@ -1545,7 +1545,7 @@ def chat(request: ChatRequest):
                 "reply": format_verified_cm_reply(verified_snapshot),
                 "assistant": "JESSY AI",
                 "version": APP_VERSION,
-                "company": "UBINTZE TECHNOLOGIES",
+                "company": "UBINTZE TECHNOLOGY",
                 "provider": "Official government sources",
                 "model": "Verified office-holder record",
                 "language": request.language,
@@ -1572,7 +1572,7 @@ def chat(request: ChatRequest):
             "reply": reply,
             "assistant": "JESSY AI",
             "version": APP_VERSION,
-            "company": "UBINTZE TECHNOLOGIES",
+            "company": "UBINTZE TECHNOLOGY",
             "provider": "Groq",
             "model": selected_model,
             "language": request.language,

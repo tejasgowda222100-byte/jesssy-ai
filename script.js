@@ -709,7 +709,19 @@ function speakReply(text) {
     const speech =
         new SpeechSynthesisUtterance(cleanText);
 
-    speech.lang = "en-IN";
+    const voiceLanguages = [
+        { pattern: /[\u0C80-\u0CFF]/, lang: "kn-IN" },
+        { pattern: /[\u0900-\u097F]/, lang: "hi-IN" },
+        { pattern: /[\u0C00-\u0C7F]/, lang: "te-IN" },
+        { pattern: /[\u0B80-\u0BFF]/, lang: "ta-IN" },
+        { pattern: /[\u0D00-\u0D7F]/, lang: "ml-IN" }
+    ];
+    const detectedVoice = voiceLanguages.find(item => item.pattern.test(cleanText));
+    speech.lang = detectedVoice ? detectedVoice.lang : "en-IN";
+    const voice = window.speechSynthesis.getVoices().find(item =>
+        item.lang.toLowerCase() === speech.lang.toLowerCase()
+    );
+    if (voice) speech.voice = voice;
     speech.rate = 1;
     speech.pitch = 1;
 
@@ -1776,7 +1788,12 @@ if (tripSearchForm) {
         const origin = tripOriginInput?.value.trim() || "";
         const startDate = tripStartDateInput?.value || "";
         const endDate = tripEndDateInput?.value || "";
-        const travellers = Math.max(1, Math.min(9, Number(tripTravellersInput?.value) || 1));
+        const travellers = Number(tripTravellersInput?.value);
+        if (!Number.isSafeInteger(travellers) || travellers < 1) {
+            tripSearchStatus.textContent = "Enter a whole number of 1 or more travellers.";
+            tripTravellersInput?.focus();
+            return;
+        }
         if (location.length < 2) {
             tripSearchStatus.textContent = "Enter a destination to search.";
             return;
@@ -1958,6 +1975,101 @@ if (exportChatButton) {
 // ==========================================
 // START JESSY AI
 // ==========================================
+
+const authStatus = document.getElementById("authStatus");
+const googleSignInButton = document.getElementById("googleSignIn");
+const guestModeButton = document.getElementById("guestMode");
+const themeToggle = document.getElementById("themeToggle");
+
+function setTheme(theme) {
+    const nextTheme = theme === "light" ? "light" : "dark";
+    document.documentElement.dataset.theme = nextTheme;
+    if (themeToggle) {
+        const switchTo = nextTheme === "dark" ? "light" : "dark";
+        themeToggle.setAttribute("aria-label", `Switch to ${switchTo} theme`);
+        themeToggle.title = `Switch to ${switchTo} theme`;
+        themeToggle.textContent = nextTheme === "dark" ? "☼" : "☾";
+    }
+    try { localStorage.setItem("jessy_ai_theme", nextTheme); } catch (error) {}
+}
+
+let preferredTheme = "dark";
+try { preferredTheme = localStorage.getItem("jessy_ai_theme") || "dark"; } catch (error) {}
+setTheme(preferredTheme);
+
+if (themeToggle) {
+    themeToggle.addEventListener("click", () => {
+        setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+    });
+}
+
+if (guestModeButton) {
+    guestModeButton.addEventListener("click", () => {
+        try { sessionStorage.setItem("jessy_ai_access_mode", "guest"); } catch (error) {}
+        if (authStatus) authStatus.textContent = "Guest mode is ready. Chats are saved in this browser.";
+        chatInput?.focus({ preventScroll: true });
+    });
+}
+
+if (googleSignInButton) {
+    googleSignInButton.addEventListener("click", () => {
+        if (authStatus) {
+            authStatus.textContent = "Google sign-in needs the public OAuth client ID and secure sign-in setup. You can use guest chat now.";
+        }
+    });
+}
+
+document.querySelectorAll("[data-prompt]").forEach(button => {
+    button.addEventListener("click", () => {
+        if (!chatInput) return;
+        chatInput.value = button.dataset.prompt || "";
+        chatForm?.requestSubmit();
+    });
+});
+
+const authStatus = document.getElementById("authStatus");
+const googleSignInButton = document.getElementById("googleSignIn");
+const guestModeButton = document.getElementById("guestMode");
+const themeToggle = document.getElementById("themeToggle");
+
+function setTheme(theme) {
+    const nextTheme = theme === "light" ? "light" : "dark";
+    document.documentElement.dataset.theme = nextTheme;
+    if (themeToggle) {
+        const switchTo = nextTheme === "dark" ? "light" : "dark";
+        themeToggle.setAttribute("aria-label", `Switch to ${switchTo} theme`);
+        themeToggle.title = `Switch to ${switchTo} theme`;
+        themeToggle.textContent = nextTheme === "dark" ? "☼" : "☾";
+    }
+    try { localStorage.setItem("jessy_ai_theme", nextTheme); } catch (error) {}
+}
+
+let preferredTheme = "dark";
+try { preferredTheme = localStorage.getItem("jessy_ai_theme") || "dark"; } catch (error) {}
+setTheme(preferredTheme);
+
+if (themeToggle) themeToggle.addEventListener("click", () => {
+    setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+});
+
+if (guestModeButton) guestModeButton.addEventListener("click", () => {
+    try { sessionStorage.setItem("jessy_ai_access_mode", "guest"); } catch (error) {}
+    if (authStatus) authStatus.textContent = "Guest mode is ready. Chats are saved in this browser.";
+    chatInput?.focus({ preventScroll: true });
+});
+
+if (googleSignInButton) googleSignInButton.addEventListener("click", () => {
+    if (authStatus) authStatus.textContent =
+        "Google sign-in needs the public OAuth client ID and secure sign-in setup. You can use guest chat now.";
+});
+
+document.querySelectorAll("[data-prompt]").forEach(button => {
+    button.addEventListener("click", () => {
+        if (!chatInput) return;
+        chatInput.value = button.dataset.prompt || "";
+        chatForm?.requestSubmit();
+    });
+});
 
 loadConversations();
 

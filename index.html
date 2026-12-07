@@ -85,24 +85,25 @@
   <div class="glow glow-one"></div>
   <div class="glow glow-two"></div>
 
-  <!-- HEADER -->
-  <header class="site-header">
-    <a class="brand brand-image" href="#home" aria-label="JESSY AI home">
+  <!-- APP HEADER -->
+  <header class="site-header app-header">
+    <a class="brand brand-image" href="#chatInput" aria-label="JESSY AI chat">
       <span class="brand-logo-frame"><img src="jessy%20ai%20logo%20with%20bg%20.jpeg" alt="JESSY AI by UBINTZE TECHNOLOGY"></span>
+      <span class="brand-name"><strong>JESSY AI</strong><small>UBINTZE TECHNOLOGY</small></span>
     </a>
-
-    <button class="menu-toggle"
-      aria-label="Toggle navigation"
-      aria-expanded="false">☰</button>
-
-    <nav class="nav">
-      <a href="#features">Features</a>
-      <a href="#about">About</a>
-      <a href="#demo">Try JESSY</a>
+    <nav class="nav app-nav" aria-label="Main navigation">
+      <a href="#chatInput">Chat</a>
+      <a href="#tripSearchTitle">Trip planner</a>
     </nav>
+    <div class="header-actions">
+      <button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to light theme" title="Switch theme">☼</button>
+      <button type="button" id="googleSignIn" class="google-sign-in">Continue with Google</button>
+      <button type="button" id="guestMode" class="guest-mode">Use as guest</button>
+    </div>
+    <p id="authStatus" class="auth-status" role="status" aria-live="polite"></p>
   </header>
 
-  <main id="home">
+  <main id="home" class="app-main">
 
     <!-- HERO -->
     <section class="hero section-wrap">
@@ -262,19 +263,14 @@
     </section>
 
     <!-- CHAT DEMO -->
-    <section class="section-wrap section demo-section" id="demo">
+    <section class="section-wrap section demo-section app-chat-section" id="demo">
 
       <div class="section-heading">
-        <div class="eyebrow">MEET YOUR AI ASSISTANT</div>
+        <div class="eyebrow"><span class="pulse"></span> YOUR VOICE-READY AI GUIDE</div>
 
-        <h2>
-          Start with a
-          <span class="gradient-text">question.</span>
-        </h2>
+        <h2>Hello, I’m <span class="gradient-text">JESSY.</span></h2>
 
-        <p>
-          Start a conversation with JESSY AI.
-        </p>
+        <p>Ask anything. Type, tap the microphone, or enable “Hey Jessy” while this page is open.</p>
       </div>
 
       <div class="chat-shell">
@@ -286,8 +282,9 @@
             <strong>JESSY AI</strong>
             <small>
               <span class="tiny-dot"></span>
-              AI Assistant
+              AI assistant
             </small>
+            <span class="bot-tagline">MULTILINGUAL · VOICE GUIDE</span>
           </div>
 
           <span class="preview-label">LIVE AI</span>
@@ -330,6 +327,12 @@
                 Hi! I'm JESSY AI. Ask me what you'd like to learn,
                 create or build.
               </div>
+            </div>
+
+            <div class="quick-prompts" aria-label="Try asking JESSY">
+              <button type="button" data-prompt="Help me plan a trip to Tirupati">Plan a trip</button>
+              <button type="button" data-prompt="Explain a topic in simple steps">Explain something</button>
+              <button type="button" data-prompt="Help me write a clear message">Help me write</button>
             </div>
 
             <label
@@ -442,7 +445,7 @@
             <p>
               Compare travel providers, then build a dated
               day-by-day plan with meal, stay, temple and event
-              search links.
+              search links. Set the group size to any whole number.
             </p>
           </div>
         </div>
@@ -501,13 +504,14 @@
           </label>
 
           <label>
-            Travellers
+            Travellers (group size)
             <input
               id="tripTravellers"
               name="travellers"
               type="number"
               min="1"
-              max="9"
+              step="1"
+              inputmode="numeric"
               value="1">
           </label>
 
@@ -701,7 +705,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/languages/javascript.min.js"></script>
 
   <!-- JESSY AI MAIN JAVASCRIPT -->
-  <script src="script.js?v=travel-search-hub-1"></script>
+  <script src="script.js?v=jessy-v5.1-chat-first"></script>
 
 </body>
 </html>

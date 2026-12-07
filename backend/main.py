@@ -302,14 +302,14 @@ def verified_cm_snapshot(query: str):
 
 def format_verified_cm_reply(snapshot) -> str:
     """Format verified facts directly so the language model cannot alter names."""
-    checked_on = snapshot["checked_on"].strftime("%-d %B %Y")
+    checked_on = snapshot["checked_on"].strftime("%d %B %Y").lstrip("0")
     lines = [f"Verified from official state government sources on {checked_on}:"]
-    for record, source in zip(snapshot["records"], snapshot["sources"]):
+    for record in snapshot["records"]:
         lines.append(
             f"- **{record['state']}: {record['name']}** "
             f"([official source]({record['url']}))."
         )
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 class PlaceSearchRequest(BaseModel):
     location: str = Field(min_length=2, max_length=120)

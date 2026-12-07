@@ -32,7 +32,7 @@ load_dotenv(PROJECT_ROOT / ".env")
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("jessy_ai")
 
-APP_VERSION = "5.0.0"
+APP_VERSION = "5.2.0"
 
 # ==========================================
 # GROQ CONFIGURATION
@@ -183,7 +183,7 @@ def should_use_web_search(request: ChatRequest) -> bool:
         "hotel price", "room availability", "weather",
         "exchange rate", "stock price", "match score",
         "news about", "search the web", "search online",
-        "look up", "find online", "latest update",
+        "look up", "find online", "latest update", "book tickets", "find hotels", "check availability", "compare prices", "compare fares",
         "ತಾಜಾ ಸುದ್ದಿ", "ಇಂದಿನ ಸುದ್ದಿ",
         "आज की खबर", "ताज़ा खबर",
         "తాజా వార్తలు", "ఈరోజు",
@@ -195,7 +195,7 @@ def should_use_web_search(request: ChatRequest) -> bool:
 
 class PlaceSearchRequest(BaseModel):
     location: str = Field(min_length=2, max_length=120)
-    category: Literal["hotel", "restaurant"]
+    category: Literal["hotel", "homestay", "farmhouse", "restaurant", "cafe"]
 
 
 # ==========================================
@@ -1215,11 +1215,14 @@ def search_trip_places(request: PlaceSearchRequest):
                 detail="Invalid destination coordinates.",
             )
 
-        place_filter = (
-            '["tourism"~"^(hotel|hostel|guest_house|motel|apartment|chalet)$"]'
-            if request.category == "hotel"
-            else '["amenity"~"^(restaurant|cafe|fast_food|food_court)$"]'
-        )
+        place_filters = {
+            "hotel": '["tourism"~"^(hotel|hostel|guest_house|motel|apartment|chalet)$"]',
+            "homestay": '["tourism"~"^(guest_house|chalet|apartment)$"]',
+            "farmhouse": '["tourism"~"^(farm|guest_house|chalet)$"]',
+            "restaurant": '["amenity"~"^(restaurant|fast_food|food_court)$"]',
+            "cafe": '["amenity"="cafe"]',
+        }
+        place_filter = place_filters[request.category]
 
         overpass_query = (
             "[out:json][timeout:12];"

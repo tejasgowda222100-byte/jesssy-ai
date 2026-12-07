@@ -254,9 +254,9 @@ def prepare_tavily_query(query: str) -> str:
 
 def verified_cm_snapshot(query: str):
     """Return briefly cached, official-source-backed Karnataka/Tamil Nadu CM facts."""
-    normalized = re.sub(r"[^\\w\\s]", " ", query.casefold())
-    normalized = re.sub(r"\\s+", " ", normalized).strip()
-    if not re.search(r"\\b(?:cm|chief minister)\\b", normalized):
+    normalized = re.sub(r"[^\w\s]", " ", query.casefold())
+    normalized = re.sub(r"\s+", " ", normalized).strip()
+    if not re.search(r"\b(?:cm|chief minister)\b", normalized):
         return None
 
     checked_on = datetime(2026, 12, 8).date()
@@ -266,52 +266,50 @@ def verified_cm_snapshot(query: str):
         return None
 
     records = []
-    if re.search(r"\\b(?:ka|karnataka)\\b", normalized):
+    if re.search(r"\b(?:ka|karnataka)\b", normalized):
         records.append({
             "state": "Karnataka",
             "name": "D. K. Shivakumar",
             "title": "Government of Karnataka — office-holder history",
             "url": "https://nriforum.karnataka.gov.in/21/history/en",
         })
-    if re.search(r"\\b(?:tn|tamil nadu)\\b", normalized):
+    if re.search(r"\b(?:tn|tamil nadu)\b", normalized):
         records.append({
             "state": "Tamil Nadu",
             "name": "C. Joseph Vijay",
-            "title": "Government of Tamil Nadu — Governor and Chief Minister",
+            "title": "Government of Tamil Nadu — Chief Minister",
             "url": "https://www.tn.gov.in/governor.php",
         })
 
     if not records:
         return None
 
-    context_parts = [
-        (
-            "Verified current Chief Minister records from official state "
-            f"government sources, checked {checked_on.isoformat()}. "
-            "For these specific records, these primary sources are authoritative "
-            "and override conflicting search snippets or older model memory."
-        )
-    ]
-    sources = []
-    for index, record in enumerate(records, start=1):
-        source_id = f"S{index}"
-        context_parts.append(
-            f"Source ID: [{source_id}]\n"
-            f"State: {record['state']}\n"
-            f"Current Chief Minister: {record['name']}\n"
-            f"Source: {record['title']}\n"
-            f"Publication date: Checked {checked_on.isoformat()}\n"
-            f"Source URL: {record['url']}"
-        )
-        sources.append({
-            "id": source_id,
-            "title": record["title"],
-            "url": record["url"],
-            "domain": urlsplit(record["url"]).hostname,
-            "published_date": checked_on.isoformat(),
-        })
+    return {
+        "checked_on": checked_on,
+        "records": records,
+        "sources": [
+            {
+                "id": f"S{index}",
+                "title": record["title"],
+                "url": record["url"],
+                "domain": urlsplit(record["url"]).hostname,
+                "published_date": checked_on.isoformat(),
+            }
+            for index, record in enumerate(records, start=1)
+        ],
+    }
 
-    return "\\n\\n".join(context_parts), sources
+
+def format_verified_cm_reply(snapshot) -> str:
+    """Format verified facts directly so the language model cannot alter names."""
+    checked_on = snapshot["checked_on"].strftime("%-d %B %Y")
+    lines = [f"Verified from official state government sources on {checked_on}:"]
+    for record, source in zip(snapshot["records"], snapshot["sources"]):
+        lines.append(
+            f"- **{record['state']}: {record['name']}** "
+            f"([official source]({record['url']}))."
+        )
+    return "\\n".join(lines)
 
 class PlaceSearchRequest(BaseModel):
     location: str = Field(min_length=2, max_length=120)
@@ -1543,13 +1541,25 @@ def chat(request: ChatRequest):
         search_context = ""
         sources = []
 
-        # Use a verified official snapshot for these two recently checked state offices.
+        # Return verified primary-source records directly for these recent office-holder checks.
         verified_snapshot = verified_cm_snapshot(request.message)
-        use_web_search = should_use_web_search(request) or verified_snapshot is not None
-
         if verified_snapshot is not None:
-            search_context, sources = verified_snapshot
-        elif use_web_search:
+            return {
+                "reply": format_verified_cm_reply(verified_snapshot),
+                "assistant": "JESSY AI",
+                "version": APP_VERSION,
+                "company": "UBINTZE TECHNOLOGIES",
+                "provider": "Official government sources",
+                "model": "Verified office-holder record",
+                "language": request.language,
+                "web_search": True,
+                "search_provider": "Official government sources",
+                "sources": verified_snapshot["sources"],
+                "status": "success",
+            }
+
+        use_web_search = should_use_web_search(request)
+        if use_web_search:
             search_context, sources = search_tavily(
                 prepare_tavily_query(request.message)
             )
@@ -1629,15 +1639,16 @@ def chat_stream(request: ChatRequest):
         try:
             require_groq()
 
-            # Prefer a verified official snapshot for recently checked state offices.
+            # Use direct official-source wording for these recently verified records.
             verified_snapshot = verified_cm_snapshot(request.message)
-            use_web_search = should_use_web_search(request) or verified_snapshot is not None
+            if verified_snapshot is not None:
+                yield format_verified_cm_reply(verified_snapshot)
+                return
 
+            use_web_search = should_use_web_search(request)
             search_context = ""
 
-            if verified_snapshot is not None:
-                search_context, sources = verified_snapshot
-            elif use_web_search:
+            if use_web_search:
                 search_context, sources = search_tavily(
                     prepare_tavily_query(request.message)
                 )

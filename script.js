@@ -34,6 +34,13 @@ const voiceInputButton = document.getElementById("voiceInputButton");
 const wakeWordButton = document.getElementById("wakeWordButton");
 const voiceOutputButton = document.getElementById("voiceOutputButton");
 const voiceCommandStatus = document.getElementById("voiceCommandStatus");
+const jessyOrb = document.getElementById("jessyOrb");
+const assistantPresence = document.getElementById("assistantPresence");
+const attachFileButton = document.getElementById("attachFileButton");
+const chatAttachment = document.getElementById("chatAttachment");
+const attachmentStatus = document.getElementById("attachmentStatus");
+const voiceRoleSelect = document.getElementById("voiceRoleSelect");
+let selectedChatAttachment = null;
 const voiceLanguageSelect = document.getElementById("voiceLanguageSelect");
 const speechVoiceSelect = document.getElementById("speechVoiceSelect");
 
@@ -720,12 +727,23 @@ function speakReply(text) {
     const detectedVoice = voiceLanguages.find(item => item.pattern.test(cleanText));
     speech.lang = detectedVoice ? detectedVoice.lang : "en-IN";
     const voices = window.speechSynthesis.getVoices();
-    const selectedVoice = voices.find(item => item.name === speechVoiceSelect?.value);
-    const voice = selectedVoice || voices.find(item => item.lang.toLowerCase() === speech.lang.toLowerCase());
+    const persona = speechVoiceSelect?.value || "female-natural";
+    const gender = persona.startsWith("male-") ? "male" : "female";
+    const style = persona.split("-")[1] || "natural";
+    const genderMatches = voices.filter(item => gender === "male"
+        ? /male|david|mark|jorge|daniel|guy/i.test(item.name)
+        : /female|zira|susan|samantha|karen|aria/i.test(item.name));
+    const voice = genderMatches.find(item => item.lang.toLowerCase() === speech.lang.toLowerCase())
+        || voices.find(item => item.lang.toLowerCase() === speech.lang.toLowerCase())
+        || genderMatches[0];
     if (voice) speech.voice = voice;
-    speech.rate = 1;
-    speech.pitch = 1;
-
+    const pitchByStyle = { metallic: 0.68, soft: 0.88, natural: 1, warm: 0.94, bright: 1.18 };
+    speech.rate = voiceRoleSelect?.value === "friend" ? 1.04 : 0.96;
+    speech.pitch = pitchByStyle[style] || 1;
+    speech.onstart = () => setAssistantState("speaking", "Jessy is speaking");
+    speech.onend = () => setAssistantState("ready", "Ready when you are");
+    speech.onerror = () => setAssistantState("ready", "Ready when you are");
+    setAssistantState("speaking", "Jessy is speaking");
     window.speechSynthesis.speak(speech);
 }
 
@@ -779,6 +797,7 @@ async function sendMessage(text) {
     }
 
     const loadingMessage = showLoadingMessage();
+    setAssistantState("thinking", "Jessy is thinking");
 
     try {
 
@@ -891,6 +910,7 @@ async function sendMessage(text) {
     } finally {
 
         isSending = false;
+        setAssistantState("ready", "Ready when you are");
 
         chatInput.disabled = false;
 
@@ -947,6 +967,10 @@ const SpeechRecognitionAPI =
     window.SpeechRecognition ||
     window.webkitSpeechRecognition;
 
+function setAssistantState(state,message){
+    if(jessyOrb){jessyOrb.classList.remove("is-ready","is-listening","is-thinking","is-speaking");jessyOrb.classList.add("is-"+state);jessyOrb.setAttribute("aria-label","Jessy AI "+state)}
+    if(assistantPresence&&message)assistantPresence.textContent=message;
+}
 function setVoiceCommandStatus(message) {
     if (voiceCommandStatus) {
         voiceCommandStatus.textContent = message;
@@ -1025,7 +1049,7 @@ function scheduleWakeWordRestart(delay = 700) {
 }
 
 function handleWakeWordTranscript(spokenText) {
-    const wakeMatch = /\b(?:hey|okay|ok)[\s,.'-]+jess(?:y|ie|e|i)\b/i.exec(spokenText);
+    const wakeMatch = /\b(?:hey|okay|ok)[\s,.'-]+jess(?:y|ie|e|i|oo)?\b/i.exec(spokenText);
 
     if (!wakeMatch) {
         if (!wakeCommandPending) return;
@@ -1127,6 +1151,7 @@ if (SpeechRecognitionAPI) {
     recognition.onstart = () => {
         recognitionStarting = false;
         isListening = true;
+        setAssistantState("listening", "Listening to you");
 
         if (recognitionMode === "dictation") {
             voiceInputButton?.classList.add("is-active");
@@ -1173,6 +1198,7 @@ if (SpeechRecognitionAPI) {
         isListening = false;
         recognitionStarting = false;
         voiceInputButton?.classList.remove("is-active");
+        if (!isSending) setAssistantState("ready", "Ready when you are");
 
         if (pendingVoiceCommand) {
             const command = pendingVoiceCommand;
@@ -1240,6 +1266,7 @@ const tripCategorySelect = document.getElementById("tripCategory");
 const tripStartDateInput = document.getElementById("tripStartDate");
 const tripEndDateInput = document.getElementById("tripEndDate");
 const tripTravellersInput = document.getElementById("tripTravellers");
+const tripCategoryButtons = document.querySelectorAll("[data-trip-category]");
 const tripSearchStatus = document.getElementById("tripSearchStatus");
 const tripSearchResults = document.getElementById("tripSearchResults");
 const tripProviderOutput = document.getElementById("tripProviderOutput");
@@ -1516,7 +1543,7 @@ function renderJourneyPlan(category, origin, destination, startDate, endDate, tr
     tripPlanSteps.replaceChildren();
 
     const details = [];
-    if (["flight", "train", "bus"].includes(category)) {
+    if (["flight", "train", "bus", "car"].includes(category)) {
         details.push({ title: "Route", value: `${origin} → ${destination}` });
         details.push({ title: "Travel date", value: formatTripDate(startDate) });
         if (endDate) details.push({ title: "Return / end date", value: formatTripDate(endDate) });
@@ -2034,21 +2061,55 @@ if (themeToggle) {
     });
 }
 
-if (guestModeButton) {
-    guestModeButton.addEventListener("click", () => {
-        try { sessionStorage.setItem("jessy_ai_access_mode", "guest"); } catch (error) {}
-        if (authStatus) authStatus.textContent = "Guest mode is ready. Chats are saved in this browser.";
-        chatInput?.focus({ preventScroll: true });
-    });
-}
 
-if (googleSignInButton) {
-    googleSignInButton.addEventListener("click", () => {
-        if (authStatus) {
-            authStatus.textContent = "Google sign-in needs the public OAuth client ID and secure sign-in setup. You can use guest chat now.";
-        }
-    });
+const entryStatus=document.getElementById("entryStatus");
+const googleButtonHost=document.getElementById("googleButtonHost");
+function setEntryStatus(message){if(entryStatus)entryStatus.textContent=message}
+function enterJessy(mode,profile){
+    document.body.dataset.accessMode=mode;
+    try{sessionStorage.setItem("jessy_ai_access_mode",mode);if(profile)sessionStorage.setItem("jessy_ai_profile",JSON.stringify(profile))}catch(error){}
+    if(authStatus)authStatus.textContent=profile&&profile.email?"Signed in as "+profile.email:"Guest mode is ready. Chats stay in this browser.";
+    if(assistantPresence&&profile?.name)assistantPresence.textContent="Hi, "+profile.name.split(" ")[0];
+    chatInput?.focus({preventScroll:true});
 }
+try{
+    const savedMode=sessionStorage.getItem("jessy_ai_access_mode");
+    if(savedMode==="guest")enterJessy("guest");
+    if(savedMode==="google"){const profile=JSON.parse(sessionStorage.getItem("jessy_ai_profile")||"null");if(profile)enterJessy("google",profile)}
+}catch(error){}
+guestModeButton?.addEventListener("click",()=>enterJessy("guest"));
+googleSignInButton?.addEventListener("click",()=>setEntryStatus("Google sign-in is not configured yet. Continue as a guest for now."));
+const isNativeAndroidApp=new URLSearchParams(window.location.search).get("app")==="android";
+window.enterJessyFromNative=function(profile){
+    if(profile&&profile.email)enterJessy("google",profile);
+    else enterJessy("guest");
+};
+if(isNativeAndroidApp){if(googleButtonHost)googleButtonHost.hidden=true;setEntryStatus("Choose sign-in in the Jessy Android app, or use guest mode.");}
+async function initializeGoogleSignIn(){
+    try{
+        const response=await fetch(API_URL+"/auth/google/config");
+        const config=await response.json();
+        if(!config.client_id){setEntryStatus("Google sign-in needs a valid Web client ID. Guest mode is ready meanwhile.");return}
+        let attempt=0;
+        const render=()=>{
+            if(!window.google?.accounts?.id){if(attempt++<30)return setTimeout(render,250);setEntryStatus("Google sign-in could not load. You can continue as a guest.");return}
+            window.google.accounts.id.initialize({client_id:config.client_id,callback:async result=>{
+                try{
+                    const verified=await fetch(API_URL+"/auth/google",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({credential:result.credential})});
+                    const data=await verified.json();
+                    if(!verified.ok)throw new Error(data.detail||"Google sign-in could not be verified.");
+                    enterJessy("google",data);
+                }catch(error){setEntryStatus(error.message||"Google sign-in failed. Guest mode remains available.")}
+            }});
+            window.google.accounts.id.renderButton(googleButtonHost,{theme:"filled_black",size:"large",shape:"pill",text:"continue_with",width:300});
+            googleButtonHost?.classList.add("is-configured");
+            if(googleSignInButton)googleSignInButton.hidden=true;
+            setEntryStatus("Choose a Google account, or continue as a guest.");
+        };
+        render();
+    }catch(error){setEntryStatus("Google sign-in is temporarily unavailable. Guest mode is ready.");}
+}
+if(!isNativeAndroidApp)initializeGoogleSignIn();
 
 document.querySelectorAll("[data-prompt]").forEach(button => {
     button.addEventListener("click", () => {
@@ -2069,9 +2130,50 @@ const projectForm=document.getElementById("projectForm"),projectNameInput=docume
 function loadProjects(){try{const v=JSON.parse(localStorage.getItem("jessy_ai_projects")||"[]");return Array.isArray(v)?v.filter(x=>typeof x==="string").slice(0,30):[]}catch(e){return[]}}
 function renderProjects(){if(!projectList)return;projectList.replaceChildren();loadProjects().forEach(n=>{const row=document.createElement("div"),open=document.createElement("button"),remove=document.createElement("button");row.className="project-list-item";open.type=remove.type="button";open.className="project-open-button";remove.className="project-remove-button";open.textContent=n;remove.textContent="Remove";remove.setAttribute("aria-label","Remove project "+n);open.addEventListener("click",()=>{if(chatInput)chatInput.value="Continue working on my project: "+n;chatInput?.focus()});remove.addEventListener("click",()=>{try{localStorage.setItem("jessy_ai_projects",JSON.stringify(loadProjects().filter(x=>x!==n)))}catch(e){}renderProjects()});row.append(open,remove);projectList.append(row)})}
 projectForm?.addEventListener("submit",e=>{e.preventDefault();const n=projectNameInput?.value.trim();if(!n)return;const a=loadProjects();if(!a.some(x=>x.toLowerCase()===n.toLowerCase()))a.unshift(n);try{localStorage.setItem("jessy_ai_projects",JSON.stringify(a.slice(0,30)))}catch(e){}projectNameInput.value="";renderProjects()});renderProjects();
-function populateSpeechVoices(){if(!speechVoiceSelect||!("speechSynthesis"in window))return;const p=speechVoiceSelect.value,v=window.speechSynthesis.getVoices();speechVoiceSelect.replaceChildren(new Option("Auto match reply language",""));v.forEach(x=>speechVoiceSelect.add(new Option(x.name+" · "+x.lang,x.name)));if([...speechVoiceSelect.options].some(x=>x.value===p))speechVoiceSelect.value=p}
-if("speechSynthesis"in window){populateSpeechVoices();window.speechSynthesis.addEventListener?.("voiceschanged",populateSpeechVoices)}
+if("speechSynthesis"in window){window.speechSynthesis.getVoices()}
 voiceLanguageSelect?.addEventListener("change",()=>{if(recognition&&!isListening)recognition.lang=voiceLanguageSelect.value==="auto"?"en-IN":voiceLanguageSelect.value});
+
+function updateTripOriginRequirement(){
+    const required=["flight","train","bus","car"].includes(tripCategorySelect?.value);
+    if(tripOriginInput){tripOriginInput.required=required;tripOriginInput.setAttribute("aria-required",String(required))}
+    tripCategoryButtons.forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.tripCategory===tripCategorySelect?.value)))
+}
+tripCategorySelect?.addEventListener("change",updateTripOriginRequirement);
+tripCategoryButtons.forEach(button=>button.addEventListener("click",()=>{
+    if(!tripCategorySelect)return;
+    tripCategorySelect.value=button.dataset.tripCategory;
+    tripCategorySelect.dispatchEvent(new Event("change",{bubbles:true}));
+    tripCategoryButtons.forEach(item=>item.setAttribute("aria-pressed",String(item===button)));
+    document.getElementById("tripSearchForm")?.scrollIntoView({behavior:"smooth",block:"center"});
+}));
+updateTripOriginRequirement();
+attachFileButton?.addEventListener("click",()=>chatAttachment?.click());
+chatAttachment?.addEventListener("change",()=>{
+    selectedChatAttachment=chatAttachment.files?.[0]||null;
+    if(attachmentStatus)attachmentStatus.textContent=selectedChatAttachment?selectedChatAttachment.name+" selected. Text files can be included; images and PDFs are not analyzed yet.":"";
+});
+chatForm?.addEventListener("submit",async event=>{
+    if(!selectedChatAttachment)return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if(isSending)return;
+    let message=chatInput?.value.trim()||"";
+    const file=selectedChatAttachment;
+    if(/\.(txt|md|csv|json)$/i.test(file.name)&&file.size<=50000){
+        try{message+=(message?"\n\n":"")+"[Text from "+file.name+"]\n"+(await file.text()).slice(0,6000)}
+        catch(error){message+=(message?"\n\n":"")+"[Could not read "+file.name+"]"}
+    }else{
+        message+=(message?"\n\n":"")+"[Selected "+file.name+"; this version cannot send or analyze image/PDF files yet.]";
+    }
+    selectedChatAttachment=null;
+    if(chatAttachment)chatAttachment.value="";
+    if(attachmentStatus)attachmentStatus.textContent="";
+    if(message.trim())sendMessage(message.slice(0,7900));
+},{capture:true});
+chatInput?.addEventListener("input",()=>{
+    chatInput.style.height="auto";
+    chatInput.style.height=Math.min(chatInput.scrollHeight,150)+"px";
+});
 
 loadConversations();
 

@@ -16,6 +16,8 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
+from google.auth.transport import requests as google_auth_requests
+from google.oauth2 import id_token as google_id_token
 from groq import Groq
 from pydantic import BaseModel, Field
 
@@ -32,7 +34,8 @@ load_dotenv(PROJECT_ROOT / ".env")
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("jessy_ai")
 
-APP_VERSION = "5.2.0"
+APP_VERSION = "5.3.0"
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 
 # ==========================================
 # GROQ CONFIGURATION
@@ -1071,6 +1074,14 @@ def stylesheet():
     )
 
 
+@app.get("/manifest.webmanifest")
+def web_manifest():
+    file_path = PROJECT_ROOT / "manifest.webmanifest"
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="Web app manifest not found")
+    return FileResponse(file_path, media_type="application/manifest+json")
+
+
 @app.get("/script.js")
 def frontend_script():
     file_path = PROJECT_ROOT / "script.js"
@@ -1090,6 +1101,34 @@ def frontend_script():
 # ==========================================
 # HEALTH CHECK
 # ==========================================
+
+
+@app.get("/auth/google/config")
+def google_sign_in_config():
+    return {"client_id": GOOGLE_CLIENT_ID}
+
+
+@app.post("/auth/google")
+def verify_google_sign_in(request: GoogleSignInRequest):
+    if not GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=503, detail="Google sign-in is not configured. Continue as a guest.")
+    try:
+        claims = google_id_token.verify_oauth2_token(
+            request.credential,
+            google_auth_requests.Request(),
+            GOOGLE_CLIENT_ID,
+        )
+    except Exception as error:
+        logger.info("Google ID token verification failed.")
+        raise HTTPException(status_code=401, detail="Google sign-in could not be verified.") from error
+    if claims.get("iss") not in ("accounts.google.com", "https://accounts.google.com") or claims.get("email_verified") is not True:
+        raise HTTPException(status_code=401, detail="Use a verified Google account.")
+    return {
+        "sub": str(claims.get("sub", "")),
+        "email": str(claims.get("email", "")),
+        "name": str(claims.get("name", "JESSY user")),
+    }
+
 
 @app.get("/health")
 def health():

@@ -3,7 +3,12 @@
 <html lang="en" data-theme="dark" data-palette="cosmic">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#120e1d">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="JESSY AI">
 
 <!-- JESSY AI Structured Data -->
 
@@ -78,10 +83,23 @@
   <link rel="icon" href="jessy%20ai%20logo%20with%20bg%20.jpeg" type="image/jpeg">
 
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=jessy-v5.2-cosmic-1">
+  <link rel="stylesheet" href="style.css?v=jessy-v5.3-chat-2">
 </head>
 
-<body>
+<body data-access-mode="pending">
+  <section class="entry-gate" id="entryGate" aria-labelledby="entryTitle">
+    <div class="entry-card">
+      <img class="entry-logo" src="jessy%20ai%20logo%20with%20bg%20.jpeg" alt="JESSY AI logo">
+      <div class="eyebrow">UBINTZE TECHNOLOGY</div>
+      <h1 id="entryTitle">Welcome to <span class="gradient-text">JESSY AI</span></h1>
+      <p>Sign in with Google or continue as a guest. Your chats stay in this browser. Google never asks you to share your password with JESSY.</p>
+      <div id="googleButtonHost" class="google-button-host">
+        <button type="button" id="googleSignIn" class="google-sign-in">Continue with Google</button>
+      </div>
+      <button type="button" id="guestMode" class="guest-mode entry-guest">Continue as guest</button>
+      <p class="entry-status" id="entryStatus" role="status" aria-live="polite">Guest mode is available anytime.</p>
+    </div>
+  </section>
   <div class="glow glow-one"></div>
   <div class="glow glow-two"></div>
 
@@ -103,8 +121,7 @@
     <div class="header-actions">
       <button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to light theme" title="Switch light or dark mode">☼</button>
       <button type="button" id="paletteMenuToggle" class="palette-menu-toggle" aria-expanded="false" aria-controls="themeOptions">Colors</button>
-      <button type="button" id="googleSignIn" class="google-sign-in">Continue with Google</button>
-      <button type="button" id="guestMode" class="guest-mode">Use as guest</button>
+ 
     </div>
     <div id="themeOptions" class="theme-palette-panel" hidden>
       <strong>Choose a color palette</strong>
@@ -133,6 +150,8 @@
       <div class="chat-shell">
 
         <div class="chat-top">
+          <div class="jessy-orb" id="jessyOrb" role="img" aria-label="Jessy AI is ready"><span class="orb-core"></span><span class="orb-ring orb-ring-one"></span><span class="orb-ring orb-ring-two"></span></div>
+          <span id="assistantPresence" class="assistant-presence">Ready when you are</span>
           <div class="chat-avatar" aria-label="JESSY AI"><img src="jessy%20ai%20logo%20with%20bg%20.jpeg" alt=""></div>
 
           <div>
@@ -196,13 +215,17 @@
 
             <form id="chatForm" class="chat-form">
 
-              <input
+              <textarea
                 id="chatInput"
-                type="text"
-                placeholder="Ask JESSY something..."
+                rows="1"
+                maxlength="8000"
+                placeholder="Message JESSY AI"
                 autocomplete="off"
-                aria-label="Message JESSY AI">
+                aria-label="Message JESSY AI"></textarea>
 
+              <button type="button" id="attachFileButton" class="voice-control attach-control" title="Attach a file" aria-label="Attach a text, image, or document">＋</button>
+              <input id="chatAttachment" class="visually-hidden" type="file" accept=".txt,.md,.csv,.json,.pdf,image/*" aria-label="Choose a file to attach">
+              <span id="attachmentStatus" class="attachment-status" aria-live="polite"></span>
               <button
                 type="button"
                 id="voiceInputButton"
@@ -260,6 +283,10 @@
 
             <div id="voiceSettings" class="voice-settings">
               <label>
+                Companion style
+                <select id="voiceRoleSelect" aria-label="Companion style"><option value="guide">Helpful guide</option><option value="friend">Friendly companion</option></select>
+              </label>
+              <label>
                 Voice input language
                 <select id="voiceLanguageSelect" aria-label="Voice input language">
                   <option value="auto">Use device language</option>
@@ -277,8 +304,13 @@
               </label>
               <label>
                 Speaker voice
-                <select id="speechVoiceSelect" aria-label="Speaker voice">
-                  <option value="">Auto match reply language</option>
+                <select id="speechVoiceSelect" aria-label="Jessy voice character">
+                  <optgroup label="Male guides">
+                    <option value="male-metallic">Metallic</option><option value="male-soft">Soft</option><option value="male-natural">Natural</option><option value="male-warm">Warm</option><option value="male-bright">Bright</option>
+                  </optgroup>
+                  <optgroup label="Female guides">
+                    <option value="female-metallic">Metallic</option><option value="female-soft">Soft</option><option value="female-natural" selected>Natural</option><option value="female-warm">Warm</option><option value="female-bright">Bright</option>
+                  </optgroup>
                 </select>
               </label>
             </div>
@@ -287,8 +319,7 @@
               id="voiceCommandStatus"
               class="voice-command-status"
               aria-live="polite">
-              Enable voice command to let your browser listen
-              for "Hey Jessy" while this page is open.
+              Enable voice command to listen for “Hey Jessy”, “Jesse”, “Jessi”, “Jess”, or “Jessoo” while this page is open.
             </p>
 
             <p class="chat-note">
@@ -415,13 +446,13 @@
           class="trip-search-form">
 
           <label>
-            From (if needed)
+            Starting point
             <input
               id="tripOrigin"
               name="origin"
               type="text"
               maxlength="120"
-              placeholder="Starting city">
+              placeholder="City, station, or airport">
           </label>
 
           <label>
@@ -430,7 +461,6 @@
               id="tripLocation"
               name="location"
               type="text"
-              value="Tirupati"
               maxlength="120"
               placeholder="City or destination"
               required>
@@ -623,200 +653,12 @@
     </section>
 
 
-    <!-- HERO -->
-    <section class="hero section-wrap">
-      <div class="hero-copy">
-        <div class="eyebrow">
-          <span class="pulse"></span>
-          YOUR INTELLIGENT AI ASSISTANT
-        </div>
-
-        <h1>
-          Think bigger.<br>
-          <span class="gradient-text">Ask JESSY.</span>
-        </h1>
-
-        <p class="hero-lead">
-          Your AI. Your Ideas. Your Future.
-        </p>
-
-        <p class="hero-text">
-          Meet JESSY AI, your intelligent conversational assistant.
-          Explore ideas, understand topics, write, code and create
-          with confidence.
-        </p>
-
-        <div class="hero-actions">
-          <a class="button primary" href="#demo">
-            Explore JESSY AI <span>→</span>
-          </a>
-
-          <a class="button secondary" href="#features">
-            Discover features
-          </a>
-        </div>
-      </div>
-
-      <div class="hero-visual"
-        aria-label="Abstract glowing JESSY AI orb">
-
-        <div class="orbit orbit-a"></div>
-        <div class="orbit orbit-b"></div>
-
-        <div class="core">
-          <img class="hero-brand-image" src="jessy%20ai%20logo%20with%20bg%20.jpeg" alt="JESSY AI logo">
-        </div>
-
-        <div class="float-card card-top">
-          <b>✦</b> Ideas to action
-        </div>
-
-        <div class="float-card card-bottom">
-          <span class="tiny-dot"></span>
-          Ready to explore
-        </div>
-
-        <div class="visual-caption">
-          INTELLIGENCE FOR EVERY IDEA
-        </div>
-      </div>
-    </section>
-
-    <!-- TICKER -->
-    <section class="ticker">
-      <span>ASK</span>
-      <b>CREATE</b>
-      <span>LEARN</span>
-      <b>BUILD</b>
-      <span>IMAGINE</span>
-      <b>REPEAT</b>
-    </section>
-
-    <!-- FEATURES -->
-    <section class="section-wrap section" id="features">
-      <div class="section-heading">
-        <div class="eyebrow">WHAT JESSY CAN HELP WITH</div>
-
-        <h2>
-          One assistant.<br>
-          <span class="gradient-text">Many possibilities.</span>
-        </h2>
-
-        <p>
-          Explore practical ways to turn questions into progress.
-        </p>
-      </div>
-
-      <div class="feature-grid">
-        <article class="feature">
-          <div class="feature-icon">✧</div>
-          <h3>Explore ideas</h3>
-          <p>
-            Brainstorm concepts, plan projects and think through
-            new possibilities.
-          </p>
-        </article>
-
-        <article class="feature">
-          <div class="feature-icon">&lt;/&gt;</div>
-          <h3>Build with code</h3>
-          <p>
-            Understand programming concepts, debug errors and
-            learn step by step.
-          </p>
-        </article>
-
-        <article class="feature">
-          <div class="feature-icon">Aa</div>
-          <h3>Write with clarity</h3>
-          <p>
-            Draft, rewrite and organize messages, notes and
-            creative content.
-          </p>
-        </article>
-
-        <article class="feature">
-          <div class="feature-icon">◎</div>
-          <h3>Learn every day</h3>
-          <p>
-            Break down difficult topics into clear,
-            approachable explanations.
-          </p>
-        </article>
-      </div>
-    </section>
-
-    <!-- ABOUT -->
-    <section class="about-band" id="about">
-      <div class="section-wrap about-inner">
-
-        <div>
-          <div class="eyebrow">MADE TO KEEP MOVING FORWARD</div>
-
-          <h2>
-            Technology should<br>
-            <span class="gradient-text">empower everyone.</span>
-          </h2>
-        </div>
-
-        <div class="about-copy">
-          <p>
-            JESSY AI is an evolving conversational AI experience
-            designed to make artificial intelligence approachable,
-            practical and easier to use.
-          </p>
-
-          <p>
-            From answering questions to exploring ideas, learning
-            new skills and creating projects, JESSY AI helps you
-            take your next step.
-          </p>
-
-          <p>
-            Think bigger. Ask JESSY.
-          </p>
-        </div>
-
-      </div>
-    </section>
-
-    <!-- CLOSING -->
-    <section class="closing section-wrap">
-      <div class="closing-card">
-
-        <div class="eyebrow">
-          THE NEXT IDEA STARTS HERE
-        </div>
-
-        <h2>
-          Make room for<br>
-          <span class="gradient-text">what's possible.</span>
-        </h2>
-
-        <a href="#demo" class="button primary">
-          Explore JESSY AI →
-        </a>
-
-      </div>
-    </section>
-
   </main>
 
-  <!-- FOOTER -->
-  <footer class="footer">
-
-    <a class="brand brand-image" href="#home" aria-label="JESSY AI by UBINTZE TECHNOLOGY">
-      <span class="brand-logo-frame"><img src="jessy%20ai%20logo%20with%20bg%20.jpeg" alt=""></span>
-    </a>
-
-    <div class="footer-right">
-      <span>© <span id="year"></span> JESSY AI</span>
-      <span>Think bigger. Ask JESSY.</span>
-    </div>
-
-  </footer>
+  <footer class="app-footer">JESSY AI · UBINTZE TECHNOLOGY · Founder: TEJAS GOWDA C · © <span id="year"></span></footer>
 
   <!-- MARKDOWN -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 
   <!-- HTML SANITIZATION -->
@@ -836,7 +678,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/languages/javascript.min.js"></script>
 
   <!-- JESSY AI MAIN JAVASCRIPT -->
-  <script src="script.js?v=jessy-v5.2-cosmic-1"></script>
+  <script src="script.js?v=jessy-v5.3-chat-2"></script>
 
 </body>
 </html>

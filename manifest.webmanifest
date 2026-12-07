@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "JESSY AI by UBINTZE TECHNOLOGY",
+  "short_name": "JESSY AI",
+  "description": "A multilingual chat and voice assistant by UBINTZE TECHNOLOGY.",
+  "start_url": "/?app=web",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#120e1d",
+  "theme_color": "#120e1d",
+  "icons": [
+    {
+      "src": "jessy%20ai%20logo%20with%20bg%20.jpeg",
+      "sizes": "any",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

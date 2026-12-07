@@ -1,6 +1,6 @@
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark" data-palette="cosmic">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -78,7 +78,7 @@
   <link rel="icon" href="jessy%20ai%20logo%20with%20bg%20.jpeg" type="image/jpeg">
 
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=jessy-v5.1-chat-first-2">
+  <link rel="stylesheet" href="style.css?v=jessy-v5.2-cosmic-1">
 </head>
 
 <body>
@@ -91,14 +91,28 @@
       <span class="brand-logo-frame"><img src="jessy%20ai%20logo%20with%20bg%20.jpeg" alt="JESSY AI by UBINTZE TECHNOLOGY"></span>
       <span class="brand-name"><strong>JESSY AI</strong><small>UBINTZE TECHNOLOGY</small></span>
     </a>
-    <nav class="nav app-nav" aria-label="Main navigation">
-      <a href="#chatInput">Chat</a>
-      <a href="#tripSearchTitle">Trip planner</a>
+    <nav class="workspace-nav" aria-label="JESSY tools">
+      <a href="#studentTools">Explore</a>
+      <a href="#imageStudio">Images</a>
+      <a href="#library">Library</a>
+      <a href="#themeOptions">Customize</a>
+      <a href="#projects">Projects</a>
+      <a href="#remoteTools">Remote</a>
+      <a href="#tripSearchTitle">Travel</a>
     </nav>
     <div class="header-actions">
-      <button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to light theme" title="Switch theme">☼</button>
+      <button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to light theme" title="Switch light or dark mode">☼</button>
+      <button type="button" id="paletteMenuToggle" class="palette-menu-toggle" aria-expanded="false" aria-controls="themeOptions">Colors</button>
       <button type="button" id="googleSignIn" class="google-sign-in">Continue with Google</button>
       <button type="button" id="guestMode" class="guest-mode">Use as guest</button>
+    </div>
+    <div id="themeOptions" class="theme-palette-panel" hidden>
+      <strong>Choose a color palette</strong>
+      <div class="palette-options" role="group" aria-label="Color palettes">
+        <button type="button" class="palette-option" data-palette-choice="arctic" aria-pressed="false"><span class="palette-dots arctic-dots"></span><span><b>Arctic Neon</b><small>Navy · cyan · blue · violet</small></span></button>
+        <button type="button" class="palette-option" data-palette-choice="jade" aria-pressed="false"><span class="palette-dots jade-dots"></span><span><b>Jade Circuit</b><small>Forest · turquoise · lime · gold</small></span></button>
+        <button type="button" class="palette-option" data-palette-choice="cosmic" aria-pressed="true"><span class="palette-dots cosmic-dots"></span><span><b>Cosmic Sunset</b><small>Plum · coral · amber · violet</small></span></button>
+      </div>
     </div>
     <p id="authStatus" class="auth-status" role="status" aria-live="polite"></p>
   </header>
@@ -113,7 +127,7 @@
 
         <h2>Hello, I’m <span class="gradient-text">JESSY.</span></h2>
 
-        <p>Ask anything. Type, tap the microphone, or enable “Hey Jessy” while this page is open.</p>
+        <p>Ask anything. Jessy automatically searches the web when a question needs current information. Type or use voice controls.</p>
       </div>
 
       <div class="chat-shell">
@@ -135,7 +149,7 @@
 
         <div class="conversation-layout">
 
-          <aside class="conversation-sidebar">
+          <aside id="library" class="conversation-sidebar">
 
             <button id="newChatButton" class="new-chat-button">
               + New Chat
@@ -178,20 +192,7 @@
               <button type="button" data-prompt="Help me write a clear message">Help me write</button>
             </div>
 
-            <label
-              class="web-search-option"
-              for="webSearchToggle">
-
-              <input
-                id="webSearchToggle"
-                type="checkbox">
-
-              <span>Search the web</span>
-
-              <span class="web-search-hint">
-                Use live web results for this message
-              </span>
-            </label>
+            <p class="automatic-search-note">Web search is built in. Jessy checks current sources when the question needs fresh information.</p>
 
             <form id="chatForm" class="chat-form">
 
@@ -257,6 +258,31 @@
 
             </form>
 
+            <div id="voiceSettings" class="voice-settings">
+              <label>
+                Voice input language
+                <select id="voiceLanguageSelect" aria-label="Voice input language">
+                  <option value="auto">Use device language</option>
+                  <option value="en-IN">English (India)</option>
+                  <option value="hi-IN">Hindi</option>
+                  <option value="kn-IN">Kannada</option>
+                  <option value="te-IN">Telugu</option>
+                  <option value="ta-IN">Tamil</option>
+                  <option value="ml-IN">Malayalam</option>
+                  <option value="bn-IN">Bengali</option>
+                  <option value="mr-IN">Marathi</option>
+                  <option value="gu-IN">Gujarati</option>
+                  <option value="pa-IN">Punjabi</option>
+                </select>
+              </label>
+              <label>
+                Speaker voice
+                <select id="speechVoiceSelect" aria-label="Speaker voice">
+                  <option value="">Auto match reply language</option>
+                </select>
+              </label>
+            </div>
+
             <p
               id="voiceCommandStatus"
               class="voice-command-status"
@@ -272,6 +298,66 @@
           </div>
         </div>
       </div>
+
+      <!-- STUDENT TOOLS -->
+      <section id="studentTools" class="workspace-tools" aria-labelledby="studentToolsTitle">
+        <div class="workspace-tools-heading">
+          <div class="eyebrow">EXPLORE · STUDENT TOOLKIT</div>
+          <h3 id="studentToolsTitle">Study with Jessy</h3>
+          <p>Use these study starters, then ask follow-up questions in chat.</p>
+        </div>
+        <div class="workspace-card-grid student-tool-grid">
+          <button type="button" class="workspace-card tool-card" data-prompt="Teach me a difficult topic step by step. Start by asking which topic and my class or level."><strong>Learn a topic</strong><span>Get a clear, level-aware explanation.</span></button>
+          <button type="button" class="workspace-card tool-card" data-prompt="Make a short practice quiz for me. Ask my topic and level, then ask one question at a time and explain each answer."><strong>Practice quiz</strong><span>One question at a time, with explanations.</span></button>
+          <button type="button" class="workspace-card tool-card" data-prompt="Help me create concise flashcards for a topic. Ask me what I am studying, then make question-and-answer cards."><strong>Flashcards</strong><span>Turn a topic into quick revision cards.</span></button>
+          <button type="button" class="workspace-card tool-card" data-prompt="Help me make a realistic study plan for this week. Ask me about my subjects, available time and exam date."><strong>Study planner</strong><span>Build a manageable weekly plan.</span></button>
+          <button type="button" class="workspace-card tool-card" data-prompt="Help me understand these notes. Ask me to paste the text, then summarize it and list key terms."><strong>Summarize notes</strong><span>Find key ideas and important terms.</span></button>
+          <button type="button" class="workspace-card tool-card" data-prompt="Be my coding tutor. Ask what language or concept I am learning and give me a small practice task."><strong>Coding tutor</strong><span>Learn programming with small exercises.</span></button>
+        </div>
+      </section>
+
+      <!-- IMAGE WORKSPACE -->
+      <section id="imageStudio" class="workspace-tools" aria-labelledby="imageStudioTitle">
+        <div class="workspace-tools-heading">
+          <div class="eyebrow">IMAGES · CREATIVE PROMPTS</div>
+          <h3 id="imageStudioTitle">Build an image idea</h3>
+          <p>Jessy can help write a detailed image prompt. Image generation needs a connected image provider, which is not set up yet.</p>
+        </div>
+        <form id="imagePromptForm" class="workspace-inline-form">
+          <label for="imagePromptInput">What would you like to see?</label>
+          <textarea id="imagePromptInput" maxlength="600" placeholder="Example: a tiny robot studying under a starry sky" required></textarea>
+          <button type="submit" class="workspace-primary-button">Draft prompt with Jessy</button>
+        </form>
+      </section>
+
+      <!-- PROJECTS -->
+      <section id="projects" class="workspace-tools" aria-labelledby="projectsTitle">
+        <div class="workspace-tools-heading">
+          <div class="eyebrow">PROJECTS · SAVED ON THIS DEVICE</div>
+          <h3 id="projectsTitle">Keep your work together</h3>
+          <p>Create a local project label, then open its work in chat. Project names stay in this browser.</p>
+        </div>
+        <form id="projectForm" class="workspace-inline-form project-form">
+          <label for="projectNameInput">Project name</label>
+          <input id="projectNameInput" type="text" maxlength="60" placeholder="Science fair, app idea, revision…" required>
+          <button type="submit" class="workspace-primary-button">Add project</button>
+        </form>
+        <div id="projectList" class="project-list" aria-live="polite"></div>
+      </section>
+
+      <!-- REMOTE TOOLS -->
+      <section id="remoteTools" class="workspace-tools remote-tools" aria-labelledby="remoteToolsTitle">
+        <div class="workspace-tools-heading">
+          <div class="eyebrow">REMOTE · CONNECTED TOOLS</div>
+          <h3 id="remoteToolsTitle">Voice and connected services</h3>
+          <p>Voice controls work in this browser after you enable them. Always-on Android wake access and live booking-provider connections are not connected yet.</p>
+        </div>
+        <div class="remote-actions">
+          <a class="workspace-link-button" href="#voiceSettings">Choose voice settings</a>
+          <a class="workspace-link-button" href="#wakeWordButton">Enable “Hey Jessy” while this page is open</a>
+          <a class="workspace-link-button" href="#tripSearchTitle">Open travel options</a>
+        </div>
+      </section>
 
       <!-- TRIP SEARCH -->
       <section class="trip-search"
@@ -293,6 +379,38 @@
           </div>
         </div>
 
+        <div class="booking-category-groups">
+          <section class="booking-category-card" aria-labelledby="transportOptionsTitle">
+            <h4 id="transportOptionsTitle">Travel and transport</h4>
+            <p>Choose a travel type to compare provider links.</p>
+            <div class="booking-category-buttons">
+              <button type="button" data-trip-category="flight">✈ Flights</button>
+              <button type="button" data-trip-category="train">▤ Trains</button>
+              <button type="button" data-trip-category="bus">▰ Buses</button>
+              <button type="button" data-trip-category="car">🚘 Car rental</button>
+              <button type="button" data-trip-category="tour">◈ Tours</button>
+            </div>
+          </section>
+          <section class="booking-category-card" aria-labelledby="stayOptionsTitle">
+            <h4 id="stayOptionsTitle">Stays and dining</h4>
+            <p>Search hotels, homestays, farm stays, restaurants and cafes.</p>
+            <div class="booking-category-buttons">
+              <button type="button" data-trip-category="hotel">⌂ Hotels</button>
+              <button type="button" data-trip-category="homestay">⌂ Homestays</button>
+              <button type="button" data-trip-category="farmhouse">⌂ Farmhouses</button>
+              <button type="button" data-trip-category="restaurant">♨ Restaurants</button>
+              <button type="button" data-trip-category="cafe">☕ Cafes</button>
+            </div>
+          </section>
+          <section class="booking-category-card" aria-labelledby="ticketOptionsTitle">
+            <h4 id="ticketOptionsTitle">Shows and activities</h4>
+            <p>Open provider search links for tickets and experiences.</p>
+            <div class="booking-category-buttons">
+              <button type="button" data-trip-category="movie">▸ Movies</button>
+              <button type="button" data-trip-category="event">✦ Events</button>
+            </div>
+          </section>
+        </div>
         <form id="tripSearchForm"
           class="trip-search-form">
 
@@ -321,12 +439,24 @@
           <label>
             Travel type
             <select id="tripCategory" name="category">
-              <option value="flight">Flights</option>
-              <option value="train">Trains</option>
-              <option value="bus">Buses</option>
-              <option value="hotel">Hotels</option>
-              <option value="restaurant">Restaurants</option>
-              <option value="movie">Movie tickets</option>
+              <optgroup label="Travel">
+                <option value="flight">Flights</option>
+                <option value="train">Trains</option>
+                <option value="bus">Buses</option>
+                <option value="car">Car rental</option>
+                <option value="tour">Tours and travel help</option>
+              </optgroup>
+              <optgroup label="Stays and food">
+                <option value="hotel">Hotels</option>
+                <option value="homestay">Homestays</option>
+                <option value="farmhouse">Farmhouses</option>
+                <option value="restaurant">Restaurants</option>
+                <option value="cafe">Cafes</option>
+              </optgroup>
+              <optgroup label="Tickets">
+                <option value="movie">Movie tickets</option>
+                <option value="event">Events and activities</option>
+              </optgroup>
             </select>
           </label>
 
@@ -706,7 +836,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/languages/javascript.min.js"></script>
 
   <!-- JESSY AI MAIN JAVASCRIPT -->
-  <script src="script.js?v=jessy-v5.1-chat-first-2"></script>
+  <script src="script.js?v=jessy-v5.2-cosmic-1"></script>
 
 </body>
 </html>

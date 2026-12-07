@@ -141,6 +141,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
+        "https://jesssy-ai.onrender.com",
         "https://jesssy-ai.vercel.app",
         "https://tejasgowda222100-byte.github.io",
         "http://localhost:5173",
@@ -313,6 +314,10 @@ def format_verified_cm_reply(snapshot) -> str:
             f"([official source]({record['url']}))."
         )
     return "\n".join(lines)
+
+class GoogleSignInRequest(BaseModel):
+    credential: str = Field(min_length=100, max_length=8192)
+
 
 class PlaceSearchRequest(BaseModel):
     location: str = Field(min_length=2, max_length=120)

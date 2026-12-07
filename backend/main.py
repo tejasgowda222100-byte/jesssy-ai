@@ -24,9 +24,8 @@ from pydantic import BaseModel, Field
 
 # ==========================================
 # JESSY AI V5.0.0
-# UBINTZE TECHNOLOGIES
-# Founder: TEJAS GOWDA C
-# Co-Founder & CEO: BINDHUSHREE L
+# UBINTZE TECHNOLOGY
+# Sole Founder: TEJAS GOWDA C
 # ==========================================
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -462,14 +461,12 @@ COMPANY INFORMATION:
 
 Company: UBINTZE TECHNOLOGIES
 Founder: TEJAS GOWDA C
-Co-Founder and CEO: BINDHUSHREE L
 AI Assistant: JESSY AI
 Developer: UBINTZE TECHNOLOGIES
 
 IDENTITY RULES:
 
 1. The founder is TEJAS GOWDA C.
-2. The co-founder and CEO is BINDHUSHREE L.
 3. JESSY AI was developed by UBINTZE TECHNOLOGIES.
 4. Never contradict this company information.
 5. Never invent company history, awards, or achievements.
@@ -1157,7 +1154,6 @@ def home():
             "version": APP_VERSION,
             "company": "UBINTZE TECHNOLOGIES",
             "founder": "TEJAS GOWDA C",
-            "co_founder": "BINDHUSHREE L",
             "message": "JESSY AI Backend is running.",
         }
 
@@ -1260,8 +1256,6 @@ def health():
         "version": APP_VERSION,
         "company": "UBINTZE TECHNOLOGIES",
         "founder": "TEJAS GOWDA C",
-        "co_founder": "BINDHUSHREE L",
-        "ceo": "BINDHUSHREE L",
         "ai_provider": "Groq",
         "model": GROQ_MODEL,
         "fallback_models": GROQ_FALLBACK_MODELS,

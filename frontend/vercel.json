@@ -1,5 +1,5 @@
-
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
   "framework": "vite",
   "buildCommand": "npm run build",
@@ -7,16 +7,8 @@
   "installCommand": "npm install",
   "rewrites": [
     {
-      "source": "/sitemap.xml",
-      "destination": "/sitemap.xml"
-    },
-    {
-      "source": "/robots.txt",
-      "destination": "/robots.txt"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "source": "/:path*",
+      "destination": "https://jesssy-ai.onrender.com/:path*"
     }
   ]
 }

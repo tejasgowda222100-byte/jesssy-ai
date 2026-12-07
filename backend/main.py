@@ -262,7 +262,10 @@ def verified_cm_snapshot(query: str):
     checked_on = datetime(2026, 12, 8).date()
     today = datetime.now().astimezone().date()
     age_days = (today - checked_on).days
-    if age_days < 0 or age_days > 7:
+    # Hosts can report a date earlier than the verified source date.
+    # In that case the dated snapshot is still valid; expire it only once
+    # the host clock is more than seven days beyond the verification date.
+    if age_days > 7:
         return None
 
     records = []

@@ -2064,50 +2064,134 @@ if (themeToggle) {
 
 const entryStatus=document.getElementById("entryStatus");
 const googleButtonHost=document.getElementById("googleButtonHost");
-function setEntryStatus(message){if(entryStatus)entryStatus.textContent=message}
+const accountControls=document.getElementById("accountControls");
+const switchAccountButton=document.getElementById("switchAccountButton");
+const signOutButton=document.getElementById("signOutButton");
+const entryGate=document.getElementById("entryGate");
+const isNativeAndroidApp=new URLSearchParams(window.location.search).get("app")==="android";
+
+function setEntryStatus(message){
+    if(entryStatus)entryStatus.textContent=message;
+}
+
 function enterJessy(mode,profile){
     document.body.dataset.accessMode=mode;
-    try{sessionStorage.setItem("jessy_ai_access_mode",mode);if(profile)sessionStorage.setItem("jessy_ai_profile",JSON.stringify(profile))}catch(error){}
-    if(authStatus)authStatus.textContent=profile&&profile.email?"Signed in as "+profile.email:"Guest mode is ready. Chats stay in this browser.";
+    try{
+        sessionStorage.setItem("jessy_ai_access_mode",mode);
+        if(profile)sessionStorage.setItem("jessy_ai_profile",JSON.stringify(profile));
+        else sessionStorage.removeItem("jessy_ai_profile");
+    }catch(error){}
+    if(authStatus){
+        authStatus.textContent=profile&&profile.email
+            ?"Signed in as "+profile.email
+            :"Guest mode is ready. Chats stay in this browser.";
+    }
+    if(accountControls)accountControls.hidden=false;
+    if(switchAccountButton){
+        switchAccountButton.hidden=false;
+        switchAccountButton.textContent=mode==="google"
+            ?"Switch Google account"
+            :"Sign in with Google";
+    }
+    if(signOutButton){
+        signOutButton.hidden=false;
+        signOutButton.textContent=mode==="google"?"Sign out":"Exit guest";
+    }
     if(assistantPresence&&profile?.name)assistantPresence.textContent="Hi, "+profile.name.split(" ")[0];
     chatInput?.focus({preventScroll:true});
 }
+
+function leaveJessy(action){
+    try{
+        sessionStorage.removeItem("jessy_ai_access_mode");
+        sessionStorage.removeItem("jessy_ai_profile");
+    }catch(error){}
+    try{window.google?.accounts?.id?.disableAutoSelect?.();}catch(error){}
+    if(isNativeAndroidApp){
+        window.location.href="jessyapp://"+action;
+        return;
+    }
+    document.body.dataset.accessMode="pending";
+    if(accountControls)accountControls.hidden=true;
+    setEntryStatus(action==="switch-account"
+        ?"Choose the Google account you want to use with JESSY AI."
+        :"You’re signed out of JESSY AI. Sign in again or continue as a guest.");
+    googleSignInButton?.focus({preventScroll:true});
+}
+
 try{
     const savedMode=sessionStorage.getItem("jessy_ai_access_mode");
     if(savedMode==="guest")enterJessy("guest");
-    if(savedMode==="google"){const profile=JSON.parse(sessionStorage.getItem("jessy_ai_profile")||"null");if(profile)enterJessy("google",profile)}
+    if(savedMode==="google"){
+        const profile=JSON.parse(sessionStorage.getItem("jessy_ai_profile")||"null");
+        if(profile)enterJessy("google",profile);
+    }
 }catch(error){}
 guestModeButton?.addEventListener("click",()=>enterJessy("guest"));
-googleSignInButton?.addEventListener("click",()=>setEntryStatus("Google sign-in is not configured yet. Continue as a guest for now."));
-const isNativeAndroidApp=new URLSearchParams(window.location.search).get("app")==="android";
+googleSignInButton?.addEventListener("click",()=>setEntryStatus("Use the Google button above to select an account."));
+switchAccountButton?.addEventListener("click",()=>leaveJessy("switch-account"));
+signOutButton?.addEventListener("click",()=>leaveJessy("sign-out"));
+
 window.enterJessyFromNative=function(profile){
     if(profile&&profile.email)enterJessy("google",profile);
     else enterJessy("guest");
 };
-if(isNativeAndroidApp){if(googleButtonHost)googleButtonHost.hidden=true;setEntryStatus("Choose sign-in in the Jessy Android app, or use guest mode.");}
+
+if(isNativeAndroidApp){
+    if(googleButtonHost)googleButtonHost.hidden=true;
+    setEntryStatus("Choose sign-in in the JESSY AI app, or use guest mode.");
+}
+
 async function initializeGoogleSignIn(){
     try{
         const response=await fetch(API_URL+"/auth/google/config");
+        if(!response.ok)throw new Error("Could not load Google sign-in settings.");
         const config=await response.json();
-        if(!config.client_id){setEntryStatus("Google sign-in needs a valid Web client ID. Guest mode is ready meanwhile.");return}
+        if(!config.client_id){
+            setEntryStatus("Google sign-in is not configured yet. Guest mode is available.");
+            return;
+        }
         let attempt=0;
         const render=()=>{
-            if(!window.google?.accounts?.id){if(attempt++<30)return setTimeout(render,250);setEntryStatus("Google sign-in could not load. You can continue as a guest.");return}
-            window.google.accounts.id.initialize({client_id:config.client_id,callback:async result=>{
-                try{
-                    const verified=await fetch(API_URL+"/auth/google",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({credential:result.credential})});
-                    const data=await verified.json();
-                    if(!verified.ok)throw new Error(data.detail||"Google sign-in could not be verified.");
-                    enterJessy("google",data);
-                }catch(error){setEntryStatus(error.message||"Google sign-in failed. Guest mode remains available.")}
-            }});
-            window.google.accounts.id.renderButton(googleButtonHost,{theme:"filled_black",size:"large",shape:"pill",text:"continue_with",width:300});
+            if(!window.google?.accounts?.id){
+                if(attempt++<40)return setTimeout(render,250);
+                setEntryStatus("Google sign-in could not load. Check your connection or continue as a guest.");
+                return;
+            }
+            window.google.accounts.id.initialize({
+                client_id:config.client_id,
+                auto_select:false,
+                callback:async result=>{
+                    try{
+                        if(!result?.credential)throw new Error("Google did not return a sign-in credential. Try again.");
+                        const verified=await fetch(API_URL+"/auth/google",{
+                            method:"POST",
+                            headers:{"Content-Type":"application/json"},
+                            body:JSON.stringify({credential:result.credential})
+                        });
+                        const data=await verified.json();
+                        if(!verified.ok)throw new Error(data.detail||"Google sign-in could not be verified.");
+                        enterJessy("google",data);
+                    }catch(error){
+                        setEntryStatus(error.message||"Google sign-in failed. Guest mode remains available.");
+                    }
+                }
+            });
+            window.google.accounts.id.renderButton(googleButtonHost,{
+                theme:"filled_black",
+                size:"large",
+                shape:"pill",
+                text:"continue_with",
+                width:300
+            });
             googleButtonHost?.classList.add("is-configured");
             if(googleSignInButton)googleSignInButton.hidden=true;
             setEntryStatus("Choose a Google account, or continue as a guest.");
         };
         render();
-    }catch(error){setEntryStatus("Google sign-in is temporarily unavailable. Guest mode is ready.");}
+    }catch(error){
+        setEntryStatus("Google sign-in is temporarily unavailable. Guest mode is ready.");
+    }
 }
 if(!isNativeAndroidApp)initializeGoogleSignIn();
 

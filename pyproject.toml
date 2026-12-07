@@ -1,12 +1,12 @@
-
 [project]
 name = "jessy-ai"
-version = "4.0.0"
+version = "5.0.0"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi",
     "uvicorn",
     "google-genai",
+    "groq",
     "python-dotenv",
     "pydantic",
     "requests",

@@ -2074,6 +2074,26 @@ function setEntryStatus(message){
     if(entryStatus)entryStatus.textContent=message;
 }
 
+function googleAuthErrorMessage(data,status){
+    const detail=data?.detail;
+    if(typeof detail==="string"&&detail.trim())return detail;
+    if(Array.isArray(detail)){
+        const messages=detail.map(item=>{
+            if(typeof item==="string")return item;
+            if(item&&typeof item==="object")return item.msg||item.message||"";
+            return "";
+        }).filter(message=>typeof message==="string"&&message.trim());
+        if(messages.length)return messages.join(" ");
+    }
+    if(detail&&typeof detail==="object"){
+        if(typeof detail.message==="string"&&detail.message.trim())return detail.message;
+        if(typeof detail.msg==="string"&&detail.msg.trim())return detail.msg;
+    }
+    return status
+        ?`Google sign-in could not be verified (HTTP ${status}).`
+        :"Google sign-in could not be verified. Please try again.";
+}
+
 function enterJessy(mode,profile){
     document.body.dataset.accessMode=mode;
     try{
@@ -2169,8 +2189,8 @@ async function initializeGoogleSignIn(){
                             headers:{"Content-Type":"application/json"},
                             body:JSON.stringify({credential:result.credential})
                         });
-                        const data=await verified.json();
-                        if(!verified.ok)throw new Error(data.detail||"Google sign-in could not be verified.");
+                        const data=await verified.json().catch(()=>({}));
+                        if(!verified.ok)throw new Error(googleAuthErrorMessage(data,verified.status));
                         enterJessy("google",data);
                     }catch(error){
                         setEntryStatus(error.message||"Google sign-in failed. Guest mode remains available.");

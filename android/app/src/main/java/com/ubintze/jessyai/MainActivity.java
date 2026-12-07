@@ -42,6 +42,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
@@ -70,6 +71,11 @@ public final class MainActivity extends Activity {
     }
 
     private void showSignInGate() {
+        if (webView != null) {
+            webView.stopLoading();
+            webView.destroy();
+            webView = null;
+        }
         gate = new LinearLayout(this);
         gate.setOrientation(LinearLayout.VERTICAL);
         gate.setGravity(Gravity.CENTER);
@@ -219,6 +225,24 @@ public final class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if ("jessyapp".equalsIgnoreCase(uri.getScheme())) {
+                    String action = uri.getHost();
+                    if ("sign-out".equals(action) || "switch-account".equals(action)) {
+                        signedInProfile = null;
+                        showSignInGate();
+                        return true;
+                    }
+                    return true;
+                }
+                if (!"jesssy-ai.onrender.com".equalsIgnoreCase(uri.getHost())) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                    } catch (Exception error) {
+                        Toast.makeText(MainActivity.this, "Could not open that link.", Toast.LENGTH_SHORT).show();
+                    }
+                    return true;
+                }
                 return false;
             }
 

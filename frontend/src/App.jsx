@@ -28,9 +28,11 @@ export default function App() {
   return (
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="auth-title">
-        <div className="welcome-orb auth-orb" aria-hidden="true">
-          <span>J</span>
-        </div>
+        <img
+          src="/jessy%20ai%20logo%20with%20bg%20.jpeg"
+          alt="JESSY AI logo"
+          className="auth-brand-logo"
+        />
         <h1 id="auth-title">JESSY AI</h1>
         <p className="auth-subtitle">UBINTZE TECHNOLOGY</p>
         <h2>Welcome</h2>
@@ -42,19 +44,17 @@ export default function App() {
 
         <button
           type="button"
-          className="google-signin-button"
+          className="google-login-button"
           onClick={handleGoogleSignIn}
           disabled={loading}
           aria-label={loading ? "Connecting to Google" : "Continue with Google"}
         >
-          <img
-            src="/jessy%20ai%20logo%20with%20bg%20.jpeg"
-            alt="JESSY AI"
-            className="jessy-signin-icon"
-          />
+          <span className="google-icon" aria-hidden="true">G</span>
+          <span>{loading ? "Connecting to Google…" : "Continue with Google"}</span>
         </button>
+
         <p className="auth-description" aria-live="polite">
-          {loading ? "Connecting securely to Google…" : "Your account will open after sign-in."}
+          Secure sign-in for your JESSY AI account.
         </p>
 
         <footer>JESSY AI · UBINTZE TECHNOLOGY</footer>

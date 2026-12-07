@@ -5,10 +5,11 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "installCommand": "npm install",
-  "rewrites": [
+  "redirects": [
     {
       "source": "/:path*",
-      "destination": "https://jesssy-ai.onrender.com/:path*"
+      "destination": "https://jesssy-ai.onrender.com/:path*",
+      "permanent": false
     }
   ]
 }

@@ -2117,7 +2117,7 @@ function enterJessy(mode,profile){
         signOutButton.hidden=false;
         signOutButton.textContent=mode==="google"?"Sign out":"Exit guest";
     }
-    if(assistantPresence&&profile?.name)assistantPresence.textContent="Hi, "+profile.name.split(" ")[0];
+    if(assistantPresence)assistantPresence.textContent=profile?.name?"Hi, "+profile.name.split(" ")[0]:"Ready when you are";
     chatInput?.focus({preventScroll:true});
 }
 

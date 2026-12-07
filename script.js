@@ -24,7 +24,6 @@ const nav = document.querySelector(".nav");
 const chatForm = document.getElementById("chatForm");
 const chatInput = document.getElementById("chatInput");
 const chatMessages = document.getElementById("chatMessages");
-const webSearchToggle = document.getElementById("webSearchToggle");
 
 const newChatButton = document.getElementById("newChatButton");
 const chatSearch = document.getElementById("chatSearch");
@@ -35,6 +34,8 @@ const voiceInputButton = document.getElementById("voiceInputButton");
 const wakeWordButton = document.getElementById("wakeWordButton");
 const voiceOutputButton = document.getElementById("voiceOutputButton");
 const voiceCommandStatus = document.getElementById("voiceCommandStatus");
+const voiceLanguageSelect = document.getElementById("voiceLanguageSelect");
+const speechVoiceSelect = document.getElementById("speechVoiceSelect");
 
 const yearElement = document.getElementById("year");
 
@@ -718,9 +719,9 @@ function speakReply(text) {
     ];
     const detectedVoice = voiceLanguages.find(item => item.pattern.test(cleanText));
     speech.lang = detectedVoice ? detectedVoice.lang : "en-IN";
-    const voice = window.speechSynthesis.getVoices().find(item =>
-        item.lang.toLowerCase() === speech.lang.toLowerCase()
-    );
+    const voices = window.speechSynthesis.getVoices();
+    const selectedVoice = voices.find(item => item.name === speechVoiceSelect?.value);
+    const voice = selectedVoice || voices.find(item => item.lang.toLowerCase() === speech.lang.toLowerCase());
     if (voice) speech.voice = voice;
     speech.rate = 1;
     speech.pitch = 1;
@@ -794,7 +795,7 @@ async function sendMessage(text) {
                     message: text,
                     history: chatHistory,
                     language: "auto",
-                    web_search: Boolean(webSearchToggle?.checked)
+                    
                 })
             }
         );
@@ -1070,7 +1071,7 @@ function handleWakeWordTranscript(spokenText) {
 
 if (SpeechRecognitionAPI) {
     recognition = new SpeechRecognitionAPI();
-    recognition.lang = "en-IN";
+    recognition.lang = voiceLanguageSelect?.value && voiceLanguageSelect.value !== "auto" ? voiceLanguageSelect.value : "en-IN";
 
     if (voiceInputButton) {
         voiceInputButton.innerHTML = VOICE_ICONS.microphone;
@@ -1278,6 +1279,30 @@ const TRIP_PROVIDER_SITES = {
         { name: "Booking.com", url: "https://www.booking.com/" },
         { name: "Agoda", url: "https://www.agoda.com/" },
         { name: "Expedia", url: "https://www.expedia.com/" }
+    ],
+    homestay: [
+        { name: "Airbnb", url: "https://www.airbnb.com/" },
+        { name: "Booking.com", url: "https://www.booking.com/" }
+    ],
+    farmhouse: [
+        { name: "Airbnb", url: "https://www.airbnb.com/" },
+        { name: "Booking.com", url: "https://www.booking.com/" }
+    ],
+    cafe: [
+        { name: "Google Maps", url: "https://www.google.com/maps/" },
+        { name: "Tripadvisor", url: "https://www.tripadvisor.com/" }
+    ],
+    car: [
+        { name: "Uber", url: "https://www.uber.com/" },
+        { name: "Google Maps", url: "https://www.google.com/maps/" }
+    ],
+    tour: [
+        { name: "Instagram travel link (shared)", url: "https://www.instagram.com/anugrahayatra/" },
+        { name: "Google Maps", url: "https://www.google.com/maps/" }
+    ],
+    event: [
+        { name: "BookMyShow", url: "https://in.bookmyshow.com/" },
+        { name: "Ticketmaster", url: "https://www.ticketmaster.com/" }
     ],
     restaurant: [
         { name: "Google Maps", url: "https://www.google.com/maps/" },
@@ -1688,10 +1713,16 @@ function buildProviderQuery(category, origin, destination, startDate, endDate, t
         train: `train tickets ${route}${dates} for ${people}`,
         bus: `bus tickets ${route}${dates} for ${people}`,
         hotel: `hotel rooms ${route}${dates} for ${people} guests`,
+        homestay: `homestays ${route}${dates} for ${people} guests`,
+        farmhouse: `farmhouse stays ${route}${dates} for ${people} guests`,
         restaurant: `restaurants ${route}${dates}`,
+        cafe: `cafes ${route}${dates}`,
+        car: `car rental ${route}${dates}`,
+        tour: `local tours in ${route}${dates}`,
+        event: `events and activities in ${route}${dates}`,
         movie: `movie tickets and showtimes ${route}${dates}`
     };
-    return searchTerms[category] || searchTerms.hotel;
+    return searchTerms[category] || (category + " options " + route + dates);
 }
 
 function renderProviderSearchLinks(category, query) {
@@ -1823,7 +1854,7 @@ if (tripSearchForm) {
             ? `Open a provider or search Google for ${categoryLabel.toLowerCase()} options. JESSY cannot verify live times, seats or fares yet.`
             : `Open a provider or search Google for ${categoryLabel.toLowerCase()} options. Confirm current details and checkout with the provider.`;
 
-        if (["hotel", "restaurant"].includes(category)) {
+        if (["hotel", "homestay", "farmhouse", "restaurant", "cafe"].includes(category)) {
             tripSearchStatus.textContent = "Searching basic OpenStreetMap place listings…";
             try {
                 const response = await fetch(`${API_URL}/trip/places`, {
@@ -2026,6 +2057,21 @@ document.querySelectorAll("[data-prompt]").forEach(button => {
         chatForm?.requestSubmit();
     });
 });
+
+const paletteToggle=document.getElementById("paletteMenuToggle"),palettePanel=document.getElementById("themeOptions"),paletteChoices=document.querySelectorAll("[data-palette-choice]");
+function applyPalette(n){n=["cosmic","arctic","jade"].includes(n)?n:"cosmic";document.documentElement.dataset.palette=n;paletteChoices.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.paletteChoice===n)));try{localStorage.setItem("jessy_ai_palette",n)}catch(e){}}
+try{applyPalette(localStorage.getItem("jessy_ai_palette")||"cosmic")}catch(e){applyPalette("cosmic")}
+paletteToggle?.addEventListener("click",()=>{if(!palettePanel)return;palettePanel.hidden=!palettePanel.hidden;paletteToggle.setAttribute("aria-expanded",String(!palettePanel.hidden))});
+paletteChoices.forEach(b=>b.addEventListener("click",()=>{applyPalette(b.dataset.paletteChoice);if(palettePanel)palettePanel.hidden=true;paletteToggle?.setAttribute("aria-expanded","false")}));
+const imagePromptForm=document.getElementById("imagePromptForm"),imagePromptInput=document.getElementById("imagePromptInput");
+imagePromptForm?.addEventListener("submit",e=>{e.preventDefault();const p=imagePromptInput?.value.trim();if(!p||!chatInput)return;chatInput.value="Help me create a detailed image-generation prompt for: "+p;chatForm?.requestSubmit()});
+const projectForm=document.getElementById("projectForm"),projectNameInput=document.getElementById("projectNameInput"),projectList=document.getElementById("projectList");
+function loadProjects(){try{const v=JSON.parse(localStorage.getItem("jessy_ai_projects")||"[]");return Array.isArray(v)?v.filter(x=>typeof x==="string").slice(0,30):[]}catch(e){return[]}}
+function renderProjects(){if(!projectList)return;projectList.replaceChildren();loadProjects().forEach(n=>{const row=document.createElement("div"),open=document.createElement("button"),remove=document.createElement("button");row.className="project-list-item";open.type=remove.type="button";open.className="project-open-button";remove.className="project-remove-button";open.textContent=n;remove.textContent="Remove";remove.setAttribute("aria-label","Remove project "+n);open.addEventListener("click",()=>{if(chatInput)chatInput.value="Continue working on my project: "+n;chatInput?.focus()});remove.addEventListener("click",()=>{try{localStorage.setItem("jessy_ai_projects",JSON.stringify(loadProjects().filter(x=>x!==n)))}catch(e){}renderProjects()});row.append(open,remove);projectList.append(row)})}
+projectForm?.addEventListener("submit",e=>{e.preventDefault();const n=projectNameInput?.value.trim();if(!n)return;const a=loadProjects();if(!a.some(x=>x.toLowerCase()===n.toLowerCase()))a.unshift(n);try{localStorage.setItem("jessy_ai_projects",JSON.stringify(a.slice(0,30)))}catch(e){}projectNameInput.value="";renderProjects()});renderProjects();
+function populateSpeechVoices(){if(!speechVoiceSelect||!("speechSynthesis"in window))return;const p=speechVoiceSelect.value,v=window.speechSynthesis.getVoices();speechVoiceSelect.replaceChildren(new Option("Auto match reply language",""));v.forEach(x=>speechVoiceSelect.add(new Option(x.name+" · "+x.lang,x.name)));if([...speechVoiceSelect.options].some(x=>x.value===p))speechVoiceSelect.value=p}
+if("speechSynthesis"in window){populateSpeechVoices();window.speechSynthesis.addEventListener?.("voiceschanged",populateSpeechVoices)}
+voiceLanguageSelect?.addEventListener("change",()=>{if(recognition&&!isListening)recognition.lang=voiceLanguageSelect.value==="auto"?"en-IN":voiceLanguageSelect.value});
 
 loadConversations();
 

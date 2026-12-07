@@ -2027,50 +2027,6 @@ document.querySelectorAll("[data-prompt]").forEach(button => {
     });
 });
 
-const authStatus = document.getElementById("authStatus");
-const googleSignInButton = document.getElementById("googleSignIn");
-const guestModeButton = document.getElementById("guestMode");
-const themeToggle = document.getElementById("themeToggle");
-
-function setTheme(theme) {
-    const nextTheme = theme === "light" ? "light" : "dark";
-    document.documentElement.dataset.theme = nextTheme;
-    if (themeToggle) {
-        const switchTo = nextTheme === "dark" ? "light" : "dark";
-        themeToggle.setAttribute("aria-label", `Switch to ${switchTo} theme`);
-        themeToggle.title = `Switch to ${switchTo} theme`;
-        themeToggle.textContent = nextTheme === "dark" ? "☼" : "☾";
-    }
-    try { localStorage.setItem("jessy_ai_theme", nextTheme); } catch (error) {}
-}
-
-let preferredTheme = "dark";
-try { preferredTheme = localStorage.getItem("jessy_ai_theme") || "dark"; } catch (error) {}
-setTheme(preferredTheme);
-
-if (themeToggle) themeToggle.addEventListener("click", () => {
-    setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
-});
-
-if (guestModeButton) guestModeButton.addEventListener("click", () => {
-    try { sessionStorage.setItem("jessy_ai_access_mode", "guest"); } catch (error) {}
-    if (authStatus) authStatus.textContent = "Guest mode is ready. Chats are saved in this browser.";
-    chatInput?.focus({ preventScroll: true });
-});
-
-if (googleSignInButton) googleSignInButton.addEventListener("click", () => {
-    if (authStatus) authStatus.textContent =
-        "Google sign-in needs the public OAuth client ID and secure sign-in setup. You can use guest chat now.";
-});
-
-document.querySelectorAll("[data-prompt]").forEach(button => {
-    button.addEventListener("click", () => {
-        if (!chatInput) return;
-        chatInput.value = button.dataset.prompt || "";
-        chatForm?.requestSubmit();
-    });
-});
-
 loadConversations();
 
 console.log("--------------------------------");

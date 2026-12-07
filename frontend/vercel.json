@@ -7,6 +7,11 @@
   "installCommand": "npm install",
   "redirects": [
     {
+      "source": "/",
+      "destination": "https://jesssy-ai.onrender.com/",
+      "permanent": false
+    },
+    {
       "source": "/:path*",
       "destination": "https://jesssy-ai.onrender.com/:path*",
       "permanent": false

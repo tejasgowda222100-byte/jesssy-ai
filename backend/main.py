@@ -1039,6 +1039,22 @@ def home():
     return FileResponse(file_path)
 
 
+@app.get("/jessy ai logo with bg .jpeg")
+def jessy_logo():
+    file_path = PROJECT_ROOT / "jessy ai logo with bg .jpeg"
+
+    if not file_path.exists():
+        raise HTTPException(
+            status_code=404,
+            detail="JESSY AI logo image not found",
+        )
+
+    return FileResponse(
+        file_path,
+        media_type="image/jpeg",
+    )
+
+
 @app.get("/style.css")
 def stylesheet():
     file_path = PROJECT_ROOT / "style.css"

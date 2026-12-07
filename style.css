@@ -762,3 +762,12 @@
     .trip-inspiration-card,
     .destination-photo-card { grid-template-columns: 1fr; }
 }
+
+/* JESSY AI brand logo */
+.brand-image{gap:0;font-size:0;letter-spacing:0}
+.brand-logo-frame{position:relative;display:block;flex:0 0 66px;width:66px;height:66px;overflow:hidden;border:1px solid #3d9fff;border-radius:14px;background:#f6f5ef;box-shadow:0 0 25px #167fff55}
+.brand-logo-frame img{position:absolute;left:50%;top:50%;width:121px;height:121px;max-width:none;transform:translate(-50%,-50%);object-fit:cover;object-position:center}
+.chat-avatar{position:relative;overflow:hidden}
+.chat-avatar img{position:absolute;left:50%;top:50%;width:70px;height:70px;max-width:none;transform:translate(-50%,-50%);object-fit:cover;object-position:center}
+.hero-brand-image{position:relative;width:160px;height:160px;max-width:none;border:1px solid #ffffff55;border-radius:18px;object-fit:cover;object-position:center;box-shadow:0 8px 28px #0008}
+@media(max-width:600px){.brand-logo-frame{flex-basis:56px;width:56px;height:56px}.brand-logo-frame img{width:103px;height:103px}}

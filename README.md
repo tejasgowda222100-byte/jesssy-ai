@@ -1,6 +1,6 @@
-# JESSY AI — UBINTZE TECHNOLOGIES
+# JESSY AI — UBINTZE TECHNOLOGY
 
-JESSY AI is a multilingual assistant created by UBINTZE TECHNOLOGIES, founded by TEJAS GOWDA. The repository contains the website frontend and its FastAPI backend.
+JESSY AI is a multilingual assistant created by UBINTZE TECHNOLOGY, founded by Tejas Gowda C. The repository contains the website frontend and its FastAPI backend.
 
 ## Live web search
 

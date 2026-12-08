@@ -171,6 +171,7 @@ function showWelcomeMessage() {
         "Hi! I'm JESSY AI. Ask me what you'd like to learn, create or build.";
 
     chatMessages.appendChild(welcome);
+    chatMessages.scrollTop = 0;
 }
 
 // ==========================================
@@ -276,7 +277,7 @@ function createNewChat() {
     showWelcomeMessage();
 
     if (chatInput) {
-        chatInput.focus();
+        chatInput.focus({ preventScroll: true });
     }
 }
 
@@ -329,7 +330,7 @@ function openConversation(id) {
     renderConversations();
 
     if (chatInput) {
-        chatInput.focus();
+        chatInput.focus({ preventScroll: true });
     }
 }
 

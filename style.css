@@ -1101,3 +1101,9 @@ html[data-theme="light"] .entry-card h1 { color:#1b273e; }
     max-width: none;
   }
 }
+
+/* Keep the conversation viewport compact while preserving a full-width chat. */
+.conversation-main .chat-messages { min-height: clamp(180px, 28vh, 280px); max-height: min(42vh, 420px); overflow-y: auto; overscroll-behavior-y: contain; }
+@media (max-width: 720px) {
+  .conversation-main .chat-messages { min-height: clamp(150px, 24dvh, 220px); max-height: 40dvh; padding: 14px; }
+}

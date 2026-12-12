@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 # JESSY AI V5.0.0
 # UBINTZE TECHNOLOGY
 # Founder: TEJAS GOWDA C
-# Co-Founder & CEO: BINDHUSHREE L
+
 # ==========================================
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -467,7 +467,7 @@ COMPANY INFORMATION:
 
 Company: UBINTZE TECHNOLOGY
 Founder: TEJAS GOWDA C
-Co-Founder and CEO: BINDHUSHREE L
+
 AI Assistant: JESSY AI
 Developer: UBINTZE TECHNOLOGY
 
